@@ -1,0 +1,39 @@
+id: org.jegeco.Geconomicus
+runtime: org.freedesktop.Platform
+runtime-version: "23.08"
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.openjdk21
+command: geconomicus.sh
+
+# Le serveur web doit pouvoir écouter sur le réseau pour être joignable
+# depuis un navigateur (sur la machine ou sur le même réseau local).
+finish-args:
+  - --share=network
+
+build-options:
+  append-path: /usr/lib/sdk/openjdk21/bin
+  env:
+    JAVA_HOME: /usr/lib/sdk/openjdk21
+
+modules:
+  - name: geconomicus
+    buildsystem: simple
+    build-commands:
+      # Le JDK de l'extension SDK n'est disponible qu'au moment du build -
+      # on le copie dans /app pour que le paquet final soit autonome et ne
+      # dépende d'aucune extension runtime au lancement.
+      - cp -r /usr/lib/sdk/openjdk21 /app/jdk
+      - install -Dm644 geco-server.jar /app/bin/geco-server.jar
+      - install -Dm755 geconomicus.sh /app/bin/geconomicus.sh
+      - install -Dm644 org.jegeco.Geconomicus.desktop /app/share/applications/org.jegeco.Geconomicus.desktop
+      - install -Dm644 org.jegeco.Geconomicus.png /app/share/icons/hicolor/128x128/apps/org.jegeco.Geconomicus.png
+    sources:
+      - type: file
+        path: geco-server.jar
+      - type: file
+        path: geconomicus.sh
+      - type: file
+        path: org.jegeco.Geconomicus.desktop
+      - type: file
+        path: org.jegeco.Geconomicus.png

@@ -1434,6 +1434,39 @@ async function renderCompareView() {
 // des onglets "Aggrégés standards"/"Aggrégés corrigés" de StatsFrame - la banque
 // (si présente, seulement pour les parties en monnaie dette) apparaît toujours en
 // dernière position, comme dans l'original.
+// Statut d'un joueur, remonté par un utilisateur (prison, banqueroute, saisie,
+// crédit, mort/renaissance...). Dérivé des événements survenus DEPUIS le dernier
+// tour (pas d'un champ persistant : DEATH/PRISON/BANKRUPT ne modifient pas
+// "active" dans le moteur - vérifié dans le code - seul QUIT le fait). Un
+// joueur mort/en prison/en banqueroute ce tour-ci "passe son tour" jusqu'au
+// prochain événement TURN, qui efface ce statut.
+// Remonté lors de l'audit de la campagne de tests paquets (décembre 2026) :
+// cette fonction était définie à l'intérieur de renderComparisonChart(), donc
+// invisible pour openEndOfTurnWizard()/renderStepCredits() qui l'appelle aussi
+// (étape "Nouveaux crédits" de l'assistant de fin de tour, dès qu'un joueur a
+// un crédit en cours) - ReferenceError systématique en console à cette étape,
+// silencieusement rattrapée par le filet de sécurité qui l'appelle. Remontée
+// au niveau module pour être partagée par les deux appelants.
+function getPlayerStatusBadge(player, game) {
+	// Fonction de niveau module (voir commentaire ci-dessus) : pas d'alias local
+	// "const t = window.GecoI18n.t" ici comme dans le reste du fichier, donc
+	// appel direct à window.GecoI18n.t pour éviter de masquer le paramètre
+	// "t" utilisé juste en dessous pour tester le type d'événement.
+	const translate = window.GecoI18n.t;
+	const sorted = [...game.events].sort((a, b) => a.timestamp - b.timestamp);
+	let lastTurnIndex = -1;
+	sorted.forEach((e, i) => { if (e.type === "TURN") lastTurnIndex = i; });
+	const sinceLastTurn = sorted.slice(lastTurnIndex + 1).filter((e) => e.playerId === player.id);
+	const hasType = (t) => sinceLastTurn.some((e) => e.type === t);
+
+	if (hasType("DEATH")) return { text: "💀 " + translate("game.status_dead"), cls: "status-dead" };
+	if (hasType("PRISON")) return { text: "🔒 " + translate("game.status_prison"), cls: "status-prison" };
+	if (hasType("BANKRUPT")) return { text: "📉 " + translate("game.status_bankrupt"), cls: "status-bankrupt" };
+	if (player.curDebt > 0 && !player.visitedBank) return { text: "🔴 " + translate("game.status_must_visit_bank"), cls: "status-bank" };
+	if (player.curDebt > 0) return { text: "💳 " + translate("game.status_has_credit"), cls: "status-credit" };
+	return null;
+}
+
 function renderComparisonChart() {
 	if (!compareReport) return;
 	const t = window.GecoI18n.t;
@@ -1651,27 +1684,6 @@ async function renderGameDetail(gameId) {
 		document.querySelectorAll(".game-layout > .panel-card").forEach((panel) => panel.classList.remove("hidden"));
 		document.querySelectorAll("#navGame .active").forEach((b) => b.classList.remove("active"));
 		document.querySelector('#navGame [data-tab="overview"]').classList.add("active");
-	}
-
-	// Statut d'un joueur, remonté par un utilisateur (prison, banqueroute, saisie,
-	// crédit, mort/renaissance...). Dérivé des événements survenus DEPUIS le dernier
-	// tour (pas d'un champ persistant : DEATH/PRISON/BANKRUPT ne modifient pas
-	// "active" dans le moteur - vérifié dans le code - seul QUIT le fait). Un
-	// joueur mort/en prison/en banqueroute ce tour-ci "passe son tour" jusqu'au
-	// prochain événement TURN, qui efface ce statut.
-	function getPlayerStatusBadge(player, game) {
-		const sorted = [...game.events].sort((a, b) => a.timestamp - b.timestamp);
-		let lastTurnIndex = -1;
-		sorted.forEach((e, i) => { if (e.type === "TURN") lastTurnIndex = i; });
-		const sinceLastTurn = sorted.slice(lastTurnIndex + 1).filter((e) => e.playerId === player.id);
-		const hasType = (t) => sinceLastTurn.some((e) => e.type === t);
-
-		if (hasType("DEATH")) return { text: "💀 " + t("game.status_dead"), cls: "status-dead" };
-		if (hasType("PRISON")) return { text: "🔒 " + t("game.status_prison"), cls: "status-prison" };
-		if (hasType("BANKRUPT")) return { text: "📉 " + t("game.status_bankrupt"), cls: "status-bankrupt" };
-		if (player.curDebt > 0 && !player.visitedBank) return { text: "🔴 " + t("game.status_must_visit_bank"), cls: "status-bank" };
-		if (player.curDebt > 0) return { text: "💳 " + t("game.status_has_credit"), cls: "status-credit" };
-		return null;
 	}
 
 	const playersList = el("playersList");
