@@ -72,9 +72,9 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Installe fakeroot et rpmbuild (requis par jpackage pour .deb/.rpm)
+      - name: Installe fakeroot, rpmbuild et ImageMagick (requis par jpackage/AppImage)
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install -y fakeroot rpm
+        run: sudo apt-get update && sudo apt-get install -y fakeroot rpm imagemagick
 
       - name: Compile le jar exécutable (geco-server, avec ses dépendances geco-engine)
         run: mvn -B -pl geco-server -am clean package -DskipTests
@@ -149,17 +149,7 @@ jobs:
           Icon=geconomicus
           Categories=Game;
           EOF
-          # Icône minimale requise par appimagetool - repli sur un carré uni si
-          # le projet n'a pas encore d'icône dédiée haute résolution.
-          if [ -f geco-server/src/main/resources/public/favicon.png ]; then
-            cp geco-server/src/main/resources/public/favicon.png "$APPDIR/geconomicus.png"
-          else
-            # Pas encore d'icône dédiée haute résolution dans ce projet - repli
-            # sur un simple carré uni (ImageMagick, préinstallé sur les runners
-            # GitHub ubuntu-latest), largement suffisant pour qu'appimagetool
-            # ne bloque pas faute d'icône référencée par le .desktop.
-            convert -size 128x128 xc:"#6c5ce7" "$APPDIR/geconomicus.png"
-          fi
+          cp packaging/icon/icon-128.png "$APPDIR/geconomicus.png"
           ARCH=x86_64 ./appimagetool "$APPDIR" "Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.AppImage"
           mkdir -p dist-output
           mv Geconomicus-*.AppImage dist-output/
@@ -172,20 +162,17 @@ jobs:
           if-no-files-found: error
 
   # ------------------------------------------------------------------
-  # Flatpak - construit à part de jpackage, via le manifeste dédié
-  # flatpak/org.jegeco.Geconomicus.yml (JDK embarqué dans le paquet au
-  # moment du build, cf. commentaires du manifeste).
+  # Compile le jar une fois, sur un runner normal (mvn y est préinstallé) -
+  # réutilisé par le job flatpak ci-dessous, qui tourne dans un conteneur
+  # Fedora (image flatpak-builder) qui n'a pas Maven.
   # ------------------------------------------------------------------
-  flatpak:
+  build-jar:
     needs: prepare
     runs-on: ubuntu-latest
-    container:
-      image: bilelmoussaoui/flatpak-github-actions:freedesktop-23.08
-      options: --privileged
     steps:
       - uses: actions/checkout@v4
 
-      - name: Installe le JDK 21 (Temurin, inclut jpackage)
+      - name: Installe le JDK 21 (Temurin)
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -194,10 +181,32 @@ jobs:
       - name: Compile le jar exécutable (geco-server, avec ses dépendances geco-engine)
         run: mvn -B -pl geco-server -am clean package -DskipTests
 
-      - name: Prépare les sources du module Flatpak
-        run: |
-          cp geco-server/target/geco-server.jar flatpak/geco-server.jar
-          convert -size 128x128 xc:"#6c5ce7" flatpak/org.jegeco.Geconomicus.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: geco-server-jar
+          path: geco-server/target/geco-server.jar
+
+  # ------------------------------------------------------------------
+  # Flatpak - construit à part de jpackage, via le manifeste dédié
+  # flatpak/org.jegeco.Geconomicus.yml (JDK embarqué dans le paquet au
+  # moment du build, cf. commentaires du manifeste).
+  # ------------------------------------------------------------------
+  flatpak:
+    needs: [prepare, build-jar]
+    runs-on: ubuntu-latest
+    container:
+      image: bilelmoussaoui/flatpak-github-actions:freedesktop-23.08
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: geco-server-jar
+          path: flatpak
+
+      - name: Prépare l'icône du module Flatpak
+        run: cp packaging/icon/icon-128.png flatpak/org.jegeco.Geconomicus.png
 
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
