@@ -45,10 +45,10 @@ jobs:
   # jpackage (inclus dans le JDK 21, pas d'outil tiers à installer) :
   #   - Windows -> .exe (WiX Toolset déjà présent sur windows-latest)
   #   - macOS   -> .dmg
-  #   - Linux   -> .deb + .AppImage (portable, ne nécessite pas d'installation)
-  # Paquet Flatpak volontairement PAS traité ici (nécessite un manifeste et un
-  # runtime Flatpak à part, hors scope de cette première mise en place) -
-  # voir docs/15-paquets-distribuables.md pour le suivi de ce point.
+  #   - Linux   -> .deb + .rpm + .AppImage (portable, ne nécessite pas
+  #                d'installation)
+  # Le Flatpak est construit séparément (job flatpak ci-dessous) car il ne
+  # passe pas par jpackage mais par un manifeste dédié (.flatpak-manifest.yml).
   # ------------------------------------------------------------------
   package:
     needs: prepare
@@ -72,9 +72,9 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Installe fakeroot (requis par jpackage pour produire un .deb)
+      - name: Installe fakeroot et rpmbuild (requis par jpackage pour .deb/.rpm)
         if: matrix.os == 'ubuntu-latest'
-        run: sudo apt-get update && sudo apt-get install -y fakeroot
+        run: sudo apt-get update && sudo apt-get install -y fakeroot rpm
 
       - name: Compile le jar exécutable (geco-server, avec ses dépendances geco-engine)
         run: mvn -B -pl geco-server -am clean package -DskipTests
@@ -86,6 +86,24 @@ jobs:
           cp geco-server/target/geco-server.jar dist-input/
           jpackage \
             --type ${{ matrix.jpackage_type }} \
+            --input dist-input \
+            --main-jar geco-server.jar \
+            --main-class jyt.geconomicus.helper.server.GecoServer \
+            --name Geconomicus \
+            --app-version "${{ needs.prepare.outputs.app_version }}" \
+            --vendor "Projet jegeco" \
+            --description "Outil d'animation des parties de Geconomicus (dette/libre/troc)" \
+            --dest dist-output
+
+      # .rpm, en plus du .deb, pour les distributions Linux basées RPM
+      # (Fedora, openSUSE, RHEL...) - jpackage le génère directement, comme
+      # le .deb, une fois rpmbuild installé.
+      - name: Empaquette aussi en .rpm (Linux uniquement)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          jpackage \
+            --type rpm \
             --input dist-input \
             --main-jar geco-server.jar \
             --main-class jyt.geconomicus.helper.server.GecoServer \
@@ -154,12 +172,53 @@ jobs:
           if-no-files-found: error
 
   # ------------------------------------------------------------------
-  # Récupère les paquets des 3 jobs précédents et les attache à une
+  # Flatpak - construit à part de jpackage, via le manifeste dédié
+  # flatpak/org.jegeco.Geconomicus.yml (JDK embarqué dans le paquet au
+  # moment du build, cf. commentaires du manifeste).
+  # ------------------------------------------------------------------
+  flatpak:
+    needs: prepare
+    runs-on: ubuntu-latest
+    container:
+      image: bilelmoussaoui/flatpak-github-actions:freedesktop-23.08
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installe le JDK 21 (Temurin, inclut jpackage)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Compile le jar exécutable (geco-server, avec ses dépendances geco-engine)
+        run: mvn -B -pl geco-server -am clean package -DskipTests
+
+      - name: Prépare les sources du module Flatpak
+        run: |
+          cp geco-server/target/geco-server.jar flatpak/geco-server.jar
+          convert -size 128x128 xc:"#6c5ce7" flatpak/org.jegeco.Geconomicus.png
+
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.flatpak
+          manifest-path: flatpak/org.jegeco.Geconomicus.yml
+          cache: false
+
+      - name: Téléverse le paquet Flatpak comme artefact temporaire
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-flatpak
+          path: "*.flatpak"
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------
+  # Récupère les paquets des jobs précédents et les attache à une
   # Release GitHub créée pour ce tag (brouillon si le tag contient "rc",
   # "beta" ou "alpha" - publiée directement sinon).
   # ------------------------------------------------------------------
   publish:
-    needs: [prepare, package]
+    needs: [prepare, package, flatpak]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -192,6 +251,7 @@ jobs:
             Paquets compilés pour cette version :
             - Windows : fichier `.exe` (installeur)
             - macOS : fichier `.dmg`
-            - Linux : fichier `.deb` (Debian/Ubuntu) et `.AppImage` (portable, toutes distributions)
+            - Linux : fichier `.deb` (Debian/Ubuntu), `.rpm` (Fedora/openSUSE/RHEL),
+              `.AppImage` (portable, toutes distributions) et `.flatpak`
 
             Voir le [README](https://github.com/${{ github.repository }}#t%C3%A9l%C3%A9chargements) pour le détail.

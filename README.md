@@ -74,7 +74,8 @@ sur la page **[Releases](https://github.com/christian-michel/jegeco/releases)** 
 | Windows | `.exe` (installeur) |
 | macOS | `.dmg` |
 | Linux (Debian/Ubuntu) | `.deb` |
-| Linux (toutes distributions) | `.AppImage` (portable, aucune installation requise) |
+| Linux (Fedora/openSUSE/RHEL) | `.rpm` |
+| Linux (toutes distributions) | `.AppImage` (portable, aucune installation requise) ou `.flatpak` |
 
 👉 **[Dernière version](https://github.com/christian-michel/jegeco/releases/latest)**
 — les versions candidates (ex. `v1.0.0-rc1`) sont marquées comme pré-version.

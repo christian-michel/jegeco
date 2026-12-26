@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Geconomicus
+Comment=Outil d'animation des parties de Geconomicus
+Exec=geconomicus.sh
+Icon=org.jegeco.Geconomicus
+Categories=Game;
+Terminal=true
