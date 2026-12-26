@@ -64,6 +64,21 @@ java -jar geco-app/target/gecohelper.jar
 👉 Voir **[docs/02-installation.md](docs/02-installation.md)** pour le guide complet
 (prérequis, détail des scripts, dépannage).
 
+## Téléchargements
+
+Pas envie de compiler ? Des paquets prêts à l'emploi sont publiés à chaque version
+sur la page **[Releases](https://github.com/christian-michel/jegeco/releases)** :
+
+| Système | Paquet |
+|---|---|
+| Windows | `.exe` (installeur) |
+| macOS | `.dmg` |
+| Linux (Debian/Ubuntu) | `.deb` |
+| Linux (toutes distributions) | `.AppImage` (portable, aucune installation requise) |
+
+👉 **[Dernière version](https://github.com/christian-michel/jegeco/releases/latest)**
+— les versions candidates (ex. `v1.0.0-rc1`) sont marquées comme pré-version.
+
 ## Documentation
 
 | Document | Contenu |

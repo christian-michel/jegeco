@@ -1,0 +1,197 @@
+name: Release
+
+# Se déclenche uniquement quand un tag "v*" est poussé (ex. v1.0.0, v1.0.0-rc1)
+# - jamais sur un simple push de branche, pour ne pas publier une release à
+#   chaque commit. Créer/pousser un tag :
+#     git tag v1.0.0 && git push origin v1.0.0
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write  # nécessaire pour que le job "publish" crée la Release et y attache les fichiers
+
+jobs:
+  # ------------------------------------------------------------------
+  # Compile le jar exécutable (geco-server, celui que run.sh lance) et
+  # calcule une fois le numéro de version utilisé par les 3 OS ensuite -
+  # évite de dupliquer ce calcul dans chaque job de la matrice.
+  # ------------------------------------------------------------------
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      app_version: ${{ steps.version.outputs.app_version }}
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Calcule la version à partir du tag
+        id: version
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          # jpackage exige un numéro de version strictement numérique à points
+          # (ex. "1.0.0") pour les installeurs Windows/macOS - un tag comme
+          # "v1.0.0-rc1" garde son nom complet pour le titre de la Release,
+          # mais seule la partie numérique de tête sert de --app-version.
+          NUMERIC_VERSION=$(echo "$TAG" | sed -E 's/^v//; s/^([0-9]+(\.[0-9]+){0,2}).*$/\1/')
+          if ! [[ "$NUMERIC_VERSION" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
+            echo "Tag '$TAG' sans numéro de version exploitable en tête, repli sur 1.0.0"
+            NUMERIC_VERSION="1.0.0"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "app_version=$NUMERIC_VERSION" >> "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------
+  # Un job par plateforme cible - chacun compile puis empaquette avec
+  # jpackage (inclus dans le JDK 21, pas d'outil tiers à installer) :
+  #   - Windows -> .exe (WiX Toolset déjà présent sur windows-latest)
+  #   - macOS   -> .dmg
+  #   - Linux   -> .deb + .AppImage (portable, ne nécessite pas d'installation)
+  # Paquet Flatpak volontairement PAS traité ici (nécessite un manifeste et un
+  # runtime Flatpak à part, hors scope de cette première mise en place) -
+  # voir docs/15-paquets-distribuables.md pour le suivi de ce point.
+  # ------------------------------------------------------------------
+  package:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            jpackage_type: exe
+          - os: macos-latest
+            jpackage_type: dmg
+          - os: ubuntu-latest
+            jpackage_type: deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installe le JDK 21 (Temurin, inclut jpackage)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Installe fakeroot (requis par jpackage pour produire un .deb)
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y fakeroot
+
+      - name: Compile le jar exécutable (geco-server, avec ses dépendances geco-engine)
+        run: mvn -B -pl geco-server -am clean package -DskipTests
+
+      - name: Empaquette avec jpackage (${{ matrix.jpackage_type }})
+        shell: bash
+        run: |
+          mkdir -p dist-input
+          cp geco-server/target/geco-server.jar dist-input/
+          jpackage \
+            --type ${{ matrix.jpackage_type }} \
+            --input dist-input \
+            --main-jar geco-server.jar \
+            --main-class jyt.geconomicus.helper.server.GecoServer \
+            --name Geconomicus \
+            --app-version "${{ needs.prepare.outputs.app_version }}" \
+            --vendor "Projet jegeco" \
+            --description "Outil d'animation des parties de Geconomicus (dette/libre/troc)" \
+            --dest dist-output
+
+      # AppImage, en plus du .deb, uniquement sur le job Linux - portable, ne
+      # nécessite aucune installation côté utilisateur (contrairement au .deb,
+      # qui suppose une distribution basée Debian/Ubuntu).
+      - name: Construit aussi une AppImage (Linux uniquement)
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          jpackage \
+            --type app-image \
+            --input dist-input \
+            --main-jar geco-server.jar \
+            --main-class jyt.geconomicus.helper.server.GecoServer \
+            --name Geconomicus \
+            --app-version "${{ needs.prepare.outputs.app_version }}" \
+            --dest appimage-build
+
+          wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
+          chmod +x appimagetool
+
+          APPDIR=AppDir
+          mkdir -p "$APPDIR/usr"
+          cp -r appimage-build/Geconomicus/* "$APPDIR/usr/"
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/Geconomicus" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+          cat > "$APPDIR/geconomicus.desktop" <<EOF
+          [Desktop Entry]
+          Type=Application
+          Name=Geconomicus
+          Exec=Geconomicus
+          Icon=geconomicus
+          Categories=Game;
+          EOF
+          # Icône minimale requise par appimagetool - repli sur un carré uni si
+          # le projet n'a pas encore d'icône dédiée haute résolution.
+          if [ -f geco-server/src/main/resources/public/favicon.png ]; then
+            cp geco-server/src/main/resources/public/favicon.png "$APPDIR/geconomicus.png"
+          else
+            # Pas encore d'icône dédiée haute résolution dans ce projet - repli
+            # sur un simple carré uni (ImageMagick, préinstallé sur les runners
+            # GitHub ubuntu-latest), largement suffisant pour qu'appimagetool
+            # ne bloque pas faute d'icône référencée par le .desktop.
+            convert -size 128x128 xc:"#6c5ce7" "$APPDIR/geconomicus.png"
+          fi
+          ARCH=x86_64 ./appimagetool "$APPDIR" "Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.AppImage"
+          mkdir -p dist-output
+          mv Geconomicus-*.AppImage dist-output/
+
+      - name: Téléverse les paquets de ce job comme artefacts temporaires
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-${{ matrix.os }}
+          path: dist-output/*
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------
+  # Récupère les paquets des 3 jobs précédents et les attache à une
+  # Release GitHub créée pour ce tag (brouillon si le tag contient "rc",
+  # "beta" ou "alpha" - publiée directement sinon).
+  # ------------------------------------------------------------------
+  publish:
+    needs: [prepare, package]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: all-packages
+          pattern: packages-*
+          merge-multiple: true
+
+      - name: Liste les paquets récupérés
+        run: ls -la all-packages
+
+      - name: Détermine si c'est une pré-version (rc/beta/alpha dans le tag)
+        id: prerelease
+        run: |
+          TAG="${{ needs.prepare.outputs.tag }}"
+          if echo "$TAG" | grep -qiE '(rc|beta|alpha)'; then
+            echo "value=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "value=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Crée la Release GitHub et y attache les paquets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: Geconomicus ${{ needs.prepare.outputs.tag }}
+          prerelease: ${{ steps.prerelease.outputs.value }}
+          files: all-packages/*
+          body: |
+            Paquets compilés pour cette version :
+            - Windows : fichier `.exe` (installeur)
+            - macOS : fichier `.dmg`
+            - Linux : fichier `.deb` (Debian/Ubuntu) et `.AppImage` (portable, toutes distributions)
+
+            Voir le [README](https://github.com/${{ github.repository }}#t%C3%A9l%C3%A9chargements) pour le détail.
