@@ -47,6 +47,22 @@
 			<groupId>io.javalin</groupId>
 			<artifactId>javalin</artifactId>
 		</dependency>
+		<!-- HTTPS auto-signé (étape 3, achat de cartes par QR/caméra - nécessite un
+		     contexte sécurisé). Plugin officiel Javalin, même version que javalin
+		     lui-même (voir ${javalin.version} dans le pom parent). -->
+		<dependency>
+			<groupId>io.javalin.community.ssl</groupId>
+			<artifactId>ssl-plugin</artifactId>
+			<version>${javalin.version}</version>
+		</dependency>
+		<!-- Génération du certificat auto-signé lui-même (voir SelfSignedCertService) -
+		     Bouncy Castle plutôt que d'exiger openssl installé sur la machine de
+		     l'animateur (Windows/macOS/Linux) : une seule dépendance Java portable. -->
+		<dependency>
+			<groupId>org.bouncycastle</groupId>
+			<artifactId>bcpkix-jdk18on</artifactId>
+			<version>1.78.1</version>
+		</dependency>
 		<dependency>
 			<groupId>com.fasterxml.jackson.core</groupId>
 			<artifactId>jackson-databind</artifactId>
@@ -79,6 +95,26 @@
 									<mainClass>${mainClass}</mainClass>
 								</transformer>
 							</transformers>
+							<!-- Obligatoire dès qu'une dépendance signée (Bouncy Castle,
+							     utilisé par SelfSignedCertService) est fusionnée dans le jar
+							     final : sans ça, la JVM refuse de démarrer avec
+							     "Invalid signature file digest for Manifest main attributes"
+							     (la fusion casse la signature d'origine du jar, le
+							     descripteur de signature restant, lui, non modifié - la JVM
+							     détecte l'incohérence et bloque tout chargement de classe).
+							     Retirer purement et simplement les fichiers de signature du
+							     jar fusionné est la solution standard et recommandée pour ce
+							     problème avec le plugin Shade. -->
+							<filters>
+								<filter>
+									<artifact>*:*</artifact>
+									<excludes>
+										<exclude>META-INF/*.SF</exclude>
+										<exclude>META-INF/*.DSA</exclude>
+										<exclude>META-INF/*.RSA</exclude>
+									</excludes>
+								</filter>
+							</filters>
 						</configuration>
 					</execution>
 				</executions>

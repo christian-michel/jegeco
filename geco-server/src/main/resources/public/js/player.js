@@ -17,6 +17,16 @@ const ACCESSORIES = [
 	{ id: "hat", label: "🎩" },
 ];
 
+// Mélange de Fisher-Yates, en place - utilisé par la galerie d'avatars pour
+// présenter les entrées dans un ordre aléatoire plutôt que par id croissant.
+function shuffleInPlace(pArray) {
+	for (let i = pArray.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		[pArray[i], pArray[j]] = [pArray[j], pArray[i]];
+	}
+	return pArray;
+}
+
 const state = {
 	gameId: null,
 	name: "",
@@ -32,6 +42,32 @@ const state = {
 };
 
 const el = (id) => document.getElementById(id);
+
+// Points de progression sous l'en-tête (purement visuel) - index 0/1/2 pour
+// les écrans 1 (créer le joueur), 2 (créer l'avatar), confirmation.
+function updateStepDots(activeIndex) {
+	const dots = document.querySelectorAll("#stepDots .step-dot");
+	dots.forEach((dot, i) => {
+		dot.classList.toggle("active", i === activeIndex);
+		dot.classList.toggle("done", i < activeIndex);
+	});
+}
+// Alias court vers i18n.js (chargé avant ce script, voir join.html) - fonctionne
+// même si i18n.js n'a pas encore fini de charger sa traduction (repli sur la
+// clé elle-même, jamais une exception qui casserait l'écran).
+const t = (key, vars) => (window.GecoI18n ? window.GecoI18n.t(key, vars) : key);
+
+// Teintes de peau : mêmes 3 valeurs que le catalogue d'avatars (voir
+// CatalogSeeds côté serveur) - traduites ici via de petites clés .po dédiées
+// (catalog.skin.*), la valeur brute ("claire"/"mate"/"foncée") restant le code
+// utilisé pour le filtrage, jamais affiché tel quel si une traduction existe.
+const SKIN_LABEL_KEYS = { claire: "catalog.skin.claire", mate: "catalog.skin.mate", "foncée": "catalog.skin.foncee" };
+function skinLabelDisplay(rawLabel) {
+	const key = SKIN_LABEL_KEYS[rawLabel];
+	if (!key) return rawLabel;
+	const translated = t(key);
+	return translated === key ? rawLabel : translated;
+}
 
 // ---------- Génération de l'avatar en SVG (pas besoin d'illustrations externes) ----------
 function buildAvatarSVG(cfg) {
@@ -86,8 +122,29 @@ function renderAvatarPreview() {
 }
 
 // ---------- Galerie d'avatars filtrable ----------
-function initAvatarGallery() {
-	const catalog = typeof AVATARS_CATALOG !== "undefined" ? AVATARS_CATALOG : [];
+// Le catalogue vient du serveur (GET /api/catalogs/avatars - voir
+// CatalogService/CatalogSeeds côté serveur, même source de données que
+// l'onglet "Avatars" de l'écran Paramètres) plutôt que d'un fichier statique
+// dupliqué ici : une seule source de vérité, éditable par l'animateur sans
+// jamais avoir à toucher au code ni à recompiler. Route publique (hors PIN
+// de partie), lisible depuis n'importe quel téléphone joueur.
+async function initAvatarGallery() {
+	let catalog = [];
+	try {
+		const res = await fetch("/api/catalogs/avatars");
+		if (res.ok) catalog = await res.json();
+	} catch (e) {
+		console.warn("Catalogue d'avatars indisponible, galerie vide (repli SVG toujours actif).", e);
+	}
+
+	// Remonté par l'utilisateur (22/09/2026) : présenter les avatars dans un
+	// ordre aléatoire plutôt que toujours par id croissant (qui regroupait
+	// visuellement les avatars ajoutés ensemble, au même endroit de la
+	// grille). Mélange fait UNE SEULE FOIS ici, avant tout rendu - jamais
+	// re-mélangé à chaque changement de filtre (renderGrid re-filtre
+	// simplement ce même tableau déjà mélangé), sinon les avatars
+	// sauteraient de position à chaque clic sur un filtre.
+	shuffleInPlace(catalog);
 
 	// Le filtre "teint" est peuplé dynamiquement à partir des valeurs réellement
 	// présentes dans le catalogue, plutôt que codées en dur - s'adapte
@@ -97,7 +154,7 @@ function initAvatarGallery() {
 	skinLabels.forEach((label) => {
 		const opt = document.createElement("option");
 		opt.value = label;
-		opt.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+		opt.textContent = skinLabelDisplay(label);
 		skinSelect.appendChild(opt);
 	});
 
@@ -109,7 +166,7 @@ function initAvatarGallery() {
 		const grid = el("avatarGallery");
 		grid.innerHTML = "";
 		if (filtered.length === 0) {
-			grid.innerHTML = '<div class="avatar-gallery-empty">Aucun avatar ne correspond à ces filtres.</div>';
+			grid.innerHTML = `<div class="avatar-gallery-empty">${t("join.gallery_empty")}</div>`;
 			return;
 		}
 		for (const entry of filtered) {
@@ -189,7 +246,7 @@ function initStep1() {
 	for (let a = 6; a <= 99; a++) {
 		const opt = document.createElement("option");
 		opt.value = String(a);
-		opt.textContent = a + " ans";
+		opt.textContent = t("join.age_option", { age: a });
 		if (a === state.age) opt.selected = true;
 		ageSelect.appendChild(opt);
 	}
@@ -211,7 +268,7 @@ function initStep1() {
 	el("btnStep1Next").addEventListener("click", () => {
 		const name = el("fPrenom").value.trim();
 		if (!name) {
-			el("nameError").textContent = "Merci d'indiquer votre prénom.";
+			el("nameError").textContent = t("join.error_missing_name");
 			el("nameError").classList.remove("hidden");
 			return;
 		}
@@ -220,7 +277,8 @@ function initStep1() {
 		state.age = parseInt(el("fAge").value, 10);
 		el("step1").classList.add("hidden");
 		el("step2").classList.remove("hidden");
-		el("joinSubtitle").textContent = "Créez votre avatar";
+		el("joinSubtitle").textContent = t("join.subtitle_step2");
+		updateStepDots(1);
 		renderAvatarPreview();
 	});
 }
@@ -286,11 +344,85 @@ function buildAvatarConfigForSubmit() {
 	return { type: "custom", ...state.avatarCustom };
 }
 
+// Construit l'URL de l'espace personnel du joueur - en HTTPS quand c'est
+// possible (nécessaire pour le scan caméra d'achat), pas juste un chemin
+// relatif qui hériterait du protocole de CETTE page (http://, volontaire :
+// l'inscription elle-même n'a pas besoin de caméra). Voir joinGame() et
+// init() (rejeu d'une inscription déjà faite sur cet appareil) - les deux
+// aboutissent au même espace, donc la même construction d'URL.
+async function buildPlayerViewUrl(player) {
+	let url = `/player-view.html?gameId=${state.gameId}&token=${encodeURIComponent(player.accessToken)}`;
+	try {
+		const netInfo = await fetch("/api/network-info").then((r) => r.json());
+		if (netInfo.httpsPort) {
+			url = `https://${location.hostname}:${netInfo.httpsPort}/player-view.html`
+				+ `?gameId=${state.gameId}&token=${encodeURIComponent(player.accessToken)}`;
+		}
+	} catch (err) {
+		// Repli sur le chemin relatif ci-dessus si /api/network-info échoue -
+		// mieux vaut arriver sans caméra que ne pas arriver du tout.
+	}
+	return url;
+}
+
+// Affiche l'écran de confirmation puis bascule vers l'espace personnel -
+// utilisé aussi bien après une inscription fraîche (joinGame) qu'en cas de
+// ré-inscription détectée sur un appareil déjà inscrit (voir init()).
+// Nombre de secondes pendant lesquelles le bouton "Accéder à mon espace"
+// reste désactivé - remonté par un utilisateur : laisser le temps de lire
+// l'écran plutôt qu'une redirection automatique. Note honnête : ce délai ne
+// change RIEN à la validation du certificat HTTPS auto-signé elle-même
+// (aucune action côté client ne peut l'accélérer, voir SelfSignedCertService
+// côté serveur) - c'est uniquement pour donner le temps de lire la note
+// ci-dessus avant d'agir, pas une astuce technique pour le certificat.
+const PLAYER_SPACE_BUTTON_DELAY_SECONDS = 10;
+
+async function goToPlayerSpace(player, pName) {
+	el("step1").classList.add("hidden");
+	el("step2").classList.add("hidden");
+	el("stepDone").classList.remove("hidden");
+	el("joinSubtitle").textContent = t("join.subtitle_done");
+	updateStepDots(2);
+	el("doneTitle").textContent = t("join.done_title", { name: pName });
+	const playerViewUrl = await buildPlayerViewUrl(player);
+	const btn = el("btnGoToPlayerSpace");
+	btn.href = playerViewUrl;
+	btn.classList.remove("hidden");
+
+	// Remonté par un utilisateur : plus de redirection automatique - on
+	// n'avance que sur un clic explicite, avec le bouton désactivé pendant
+	// PLAYER_SPACE_BUTTON_DELAY_SECONDS (voir le commentaire au-dessus de
+	// cette constante). L'animation de sortie (voir player.css : la photo
+	// part à droite, le cadre part à gauche) se joue au clic, juste avant la
+	// navigation réelle.
+	let remaining = PLAYER_SPACE_BUTTON_DELAY_SECONDS;
+	const preventEarlyClick = (e) => e.preventDefault();
+	btn.classList.add("btn-countdown");
+	btn.addEventListener("click", preventEarlyClick);
+	const tick = () => {
+		if (remaining <= 0) {
+			btn.classList.remove("btn-countdown");
+			btn.textContent = t("join.btn_go_to_space");
+			btn.removeEventListener("click", preventEarlyClick);
+			btn.addEventListener("click", (e) => {
+				e.preventDefault();
+				el("stepDone").classList.add("stepDone-exit");
+				setTimeout(() => { window.location.href = playerViewUrl; }, 420);
+			});
+			return;
+		}
+		btn.textContent = t("join.btn_go_to_space_countdown", { n: remaining });
+		remaining -= 1;
+		setTimeout(tick, 1000);
+	};
+	tick();
+}
+
 // ---------- Envoi de l'inscription ----------
 async function joinGame() {
 	const btn = el("btnJoin");
 	btn.disabled = true;
-	btn.textContent = "Inscription...";
+	btn.textContent = t("join.btn_joining");
 	try {
 		const res = await fetch(`/api/games/${state.gameId}/join`, {
 			method: "POST",
@@ -304,23 +436,25 @@ async function joinGame() {
 		});
 		if (!res.ok) {
 			const body = await res.json().catch(() => ({}));
-			throw new Error(body.error || `Erreur ${res.status}`);
+			throw new Error(body.error || t("join.generic_error", { status: res.status }));
 		}
 		// Sauvegarde locale : ce téléphone retient qui il est pour cette partie
-		// (utile pour les futures phases : rejoindre à nouveau, échanges...).
+		// (utile pour les futures phases : rejoindre à nouveau, échanges...) -
+		// et sert aussi à empêcher une ré-inscription depuis le même appareil
+		// (voir init(), un smartphone = un seul joueur par partie).
 		const player = await res.json();
 		localStorage.setItem(`geco_player_${state.gameId}`, JSON.stringify(player));
 
-		el("step2").classList.add("hidden");
-		el("stepDone").classList.remove("hidden");
-		el("joinSubtitle").textContent = "Inscription réussie";
-		el("doneTitle").textContent = `Bienvenue, ${state.name} !`;
 		el("avatarPreviewDone").innerHTML = "";
 		el("avatarPreviewDone").appendChild(el("avatarPreview").firstElementChild.cloneNode(true));
+		// Délai un peu plus long qu'un simple "temps d'admirer l'avatar" :
+		// laisse le temps de lire la note sur l'avertissement de sécurité
+		// possible (voir join.html) avant la redirection automatique.
+		await goToPlayerSpace(player, state.name);
 	} catch (err) {
 		btn.disabled = false;
-		btn.textContent = "Rejoindre la partie !";
-		alert("Impossible de rejoindre la partie : " + err.message);
+		btn.textContent = t("join.btn_join");
+		alert(t("join.join_failed_prefix") + err.message);
 	}
 }
 
@@ -331,26 +465,87 @@ async function init() {
 
 	if (!state.gameId) {
 		el("joinError").classList.remove("hidden");
-		el("joinSubtitle").textContent = "Lien invalide";
+		el("joinSubtitle").textContent = t("join.subtitle_invalid_link");
 		return;
 	}
 
 	try {
-		const res = await fetch(`/api/games/${state.gameId}`);
+		const res = await fetch(`/api/games/${state.gameId}/public-info`);
 		if (!res.ok) throw new Error("not found");
 		const game = await res.json();
 		el("joinSubtitle").textContent = game.description
-			? `Rejoindre : ${game.description}`
-			: "Bienvenue dans la partie !";
+			? t("join.subtitle_join_named", { name: game.description })
+			: t("join.subtitle_default");
 	} catch (err) {
 		el("joinError").classList.remove("hidden");
-		el("joinSubtitle").textContent = "Partie introuvable";
+		el("joinSubtitle").textContent = t("join.subtitle_not_found");
 		return;
 	}
 
+	// Un seul joueur par appareil pour une même partie (remonté par un
+	// utilisateur : "1 smartphone ne peut créer qu'un seul joueur par
+	// partie") - on ne bloque pas le bouton "retour" du navigateur lui-même
+	// (impossible à empêcher côté web), mais on détecte ici qu'un joueur a
+	// déjà été créé depuis CET appareil pour CETTE partie (voir joinGame(),
+	// qui enregistre systématiquement geco_player_<gameId> après succès) et
+	// on redirige directement vers son espace au lieu de proposer un second
+	// formulaire d'inscription.
+	const existingPlayerRaw = localStorage.getItem(`geco_player_${state.gameId}`);
+	if (existingPlayerRaw) {
+		try {
+			const existingPlayer = JSON.parse(existingPlayerRaw);
+			if (existingPlayer && existingPlayer.accessToken) {
+				el("joinSubtitle").textContent = t("join.subtitle_already_joined");
+				// Reconstruit l'aperçu d'avatar à partir de la config sauvegardée
+				// (voir avatarConfigJson) - même logique que renderAvatarPreview(),
+				// juste sans dépendre de state.avatarMode/state.avatarCustom qui ne
+				// sont jamais renseignés dans ce parcours (l'inscription elle-même
+				// n'a pas eu lieu sur cette visite).
+				el("avatarPreviewDone").innerHTML = "";
+				try {
+					const cfg = JSON.parse(existingPlayer.avatarConfigJson || "{}");
+					if (cfg.type === "gallery" && cfg.filename) {
+						const img = document.createElement("img");
+						img.src = `/avatars/${cfg.filename}`;
+						img.alt = cfg.id || "";
+						el("avatarPreviewDone").appendChild(img);
+					} else {
+						el("avatarPreviewDone").innerHTML = buildAvatarSVG(cfg);
+					}
+				} catch (parseErr) {
+					// Config illisible : aperçu vide plutôt qu'un écran cassé, sans
+					// gravité vu la brièveté de cet écran de passage.
+				}
+				await goToPlayerSpace(existingPlayer, existingPlayer.name);
+				return;
+			}
+		} catch (err) {
+			// Donnée locale corrompue/illisible : on ignore et on laisse
+			// l'inscription normale continuer plutôt que de bloquer l'écran.
+		}
+	}
+
 	el("step1").classList.remove("hidden");
+	updateStepDots(0);
 	initStep1();
 	initStep2();
 }
 
-init();
+// Démarrage retardé jusqu'à la première traduction effective (voir i18n.js,
+// onChange déclenché une fois la langue chargée) : sans ça, les textContent
+// posés via t() ci-dessus risqueraient d'afficher brièvement la clé brute
+// (ex. "join.subtitle_default") si le fetch du jeu répond avant celui de la
+// langue - contrairement aux textes [data-i18n] du HTML, qui gardent leur
+// valeur française par défaut tant qu'aucune traduction n'est appliquée.
+let started = false;
+function startOnce() {
+	if (started) return;
+	started = true;
+	init();
+}
+if (window.GecoI18n) window.GecoI18n.onChange(startOnce);
+// Filet de sécurité : si i18n.js ne répond jamais (réseau capricieux, script
+// bloqué...), on démarre quand même après un court délai plutôt que de
+// bloquer l'écran indéfiniment - les textes passeront alors par leur clé
+// brute en repli, pas idéal mais l'écran reste utilisable.
+setTimeout(startOnce, 1500);

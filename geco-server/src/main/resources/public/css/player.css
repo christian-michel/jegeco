@@ -1,14 +1,54 @@
+/* ============================================================
+   Ğeconomicus — écrans joueur (inscription, avatar, échanges)
+   ============================================================
+   Système de design : fond indigo profond + cartes blanches (déjà en
+   place), affiné avec un accent OR pour tout ce qui touche à la valeur/au
+   temps (jetons, compte à rebours) - le jeu porte sur la monnaie, l'accent
+   doré n'est utilisé QUE là où ça a un sens (jamais en décoration pure).
+   Typographie : "Sora" (chargée en CDN, voir <head>) pour les titres et
+   gros nombres - système natif pour le corps de texte, pour ne jamais
+   ralentir le chargement sur les écrans où la rapidité compte (achat/vente).
+*/
+
+/* Police "Sora" hébergée localement (voir /fonts/) plutôt que via Google
+   Fonts - remonté par un utilisateur (28/08/2026) : l'app doit rester
+   visuellement stable même sans accès internet réel pendant un atelier
+   (partage de connexion sans accès internet, réseau local isolé...). Fichiers
+   récupérés via le paquet npm @fontsource/sora (licence SIL Open Font
+   License 1.1, voir fonts/LICENSE-sora.txt) - sous-ensemble "latin" seulement
+   (suffisant pour le français, y compris les caractères accentués : la plage
+   U+0000-00FF couvre é/è/à/ç/ù/ô etc.), 3 graisses (600/700/800), ~15 Ko
+   chacune. */
+@font-face {
+	font-family: "Sora"; font-style: normal; font-weight: 600; font-display: swap;
+	src: url("/fonts/sora-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Sora"; font-style: normal; font-weight: 700; font-display: swap;
+	src: url("/fonts/sora-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+	font-family: "Sora"; font-style: normal; font-weight: 800; font-display: swap;
+	src: url("/fonts/sora-latin-800-normal.woff2") format("woff2");
+}
+
 :root {
-	--accent: #6c5ce7;
+	--ink: #171339;
+	--ink-soft: #2a2359;
+	--accent: #7c6fee;
 	--accent-dark: #5b4bd1;
-	--bg: #14102b;
-	--bg-gradient-end: #1f1840;
+	--gold: #f0b429;
+	--gold-dark: #c98d0f;
+	--bg: #171339;
+	--bg-gradient-end: #2a2359;
 	--card-bg: #ffffff;
+	--mist: #f5f5fa;
 	--text: #1f2430;
 	--text-dim: #6b7280;
 	--border: #e5e7eb;
 	--danger: #dc2626;
 	--danger-bg: #fdeaea;
+	--font-display: "Sora", -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -17,98 +57,1532 @@ body {
 	margin: 0;
 	min-height: 100vh;
 	font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
-	background: linear-gradient(160deg, var(--bg), var(--bg-gradient-end));
+	background: radial-gradient(120% 90% at 50% -10%, var(--bg-gradient-end), var(--bg) 60%);
 	color: var(--text);
+	-webkit-font-smoothing: antialiased;
 }
 
-.join-shell { max-width: 460px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
-
-.join-header { text-align: center; color: #fff; margin-bottom: 1.5rem; }
-.join-logo {
-	width: 56px; height: 56px; margin: 0 auto 0.75rem; border-radius: 16px;
-	background: var(--accent); display: flex; align-items: center; justify-content: center;
-	font-size: 1.6rem; font-weight: 800; color: #fff;
-}
-.join-header h1 { font-size: 1.15rem; letter-spacing: 0.06em; margin: 0 0 0.25rem; }
-.join-header p { margin: 0; font-size: 0.9rem; color: rgba(255,255,255,0.7); }
-
-.join-card {
-	background: var(--card-bg); border-radius: 20px; padding: 1.5rem;
-	box-shadow: 0 12px 30px rgba(0,0,0,0.25);
-}
-.join-card h2 { margin: 0 0 1rem; font-size: 1.05rem; }
 .hidden { display: none !important; }
 
-.field-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-dim); margin: 1rem 0 0.4rem; }
+/* ============ En-tête ============ */
+.join-shell { max-width: 460px; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+
+.join-header { text-align: center; color: #fff; margin-bottom: 1.75rem; }
+.join-logo {
+	width: 60px; height: 60px; margin: 0 auto 0.9rem; border-radius: 18px;
+	background: linear-gradient(150deg, var(--accent), var(--accent-dark));
+	display: flex; align-items: center; justify-content: center;
+	font-family: var(--font-display); font-size: 1.7rem; font-weight: 800; color: #fff;
+	box-shadow: 0 8px 20px rgba(124, 111, 238, 0.45);
+}
+.join-header h1 {
+	font-family: var(--font-display); font-size: 1.2rem; font-weight: 800;
+	letter-spacing: 0.08em; margin: 0 0 0.3rem;
+}
+.join-header p { margin: 0; font-size: 0.92rem; color: rgba(255,255,255,0.72); }
+
+/* Points de progression (étape 1/2/confirmation) */
+.step-dots { display: flex; justify-content: center; gap: 0.4rem; margin-top: 1.1rem; }
+.step-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,0.25); transition: background 0.2s ease, transform 0.2s ease; }
+.step-dot.active { background: var(--gold); transform: scale(1.3); }
+.step-dot.done { background: rgba(240,180,41,0.55); }
+
+/* ============ Cartes ============ */
+.join-card {
+	background: var(--card-bg); border-radius: 24px; padding: 1.6rem 1.5rem;
+	box-shadow: 0 2px 8px rgba(23,19,57,0.15), 0 20px 40px -12px rgba(23,19,57,0.35);
+}
+.join-card h2 { font-family: var(--font-display); font-weight: 700; margin: 0 0 1.1rem; font-size: 1.1rem; }
+
+/* ============ Champs ============ */
+.field-label { display: block; font-size: 0.78rem; font-weight: 700; color: var(--text-dim); margin: 1.1rem 0 0.4rem; text-transform: uppercase; letter-spacing: 0.02em; }
 .field-label:first-of-type { margin-top: 0; }
 .field-input {
-	width: 100%; padding: 0.75rem 0.85rem; border-radius: 12px; border: 1.5px solid var(--border);
-	background: #fbfcfe; font-size: 1rem; font-family: inherit; color: var(--text);
+	width: 100%; padding: 0.8rem 0.9rem; border-radius: 14px; border: 1.5px solid var(--border);
+	background: var(--mist); font-size: 1rem; font-family: inherit; color: var(--text);
+	transition: border-color 0.15s ease, background 0.15s ease;
 }
-.field-input:focus { outline: none; border-color: var(--accent); }
-.field-error { color: var(--danger); background: var(--danger-bg); border-radius: 8px; padding: 0.5rem 0.7rem; font-size: 0.8rem; margin-top: 0.5rem; }
+.field-input:focus { outline: none; border-color: var(--accent); background: #fff; }
+.field-error { color: var(--danger); background: var(--danger-bg); border-radius: 10px; padding: 0.55rem 0.75rem; font-size: 0.8rem; margin-top: 0.5rem; }
 
-.swatch-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.swatch-row { display: flex; gap: 0.65rem; flex-wrap: wrap; }
 .swatch {
-	width: 40px; height: 40px; border-radius: 50%; border: 3px solid transparent; cursor: pointer;
-	transition: transform 0.1s ease, border-color 0.15s ease;
+	width: 42px; height: 42px; border-radius: 50%; border: 3px solid transparent; cursor: pointer;
+	transition: transform 0.12s ease, box-shadow 0.15s ease;
 }
-.swatch:active { transform: scale(0.92); }
-.swatch.selected { border-color: #1f2430; box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor; }
+.swatch:active { transform: scale(0.9); }
+.swatch.selected { box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor; }
 
+/* ============ Boutons ============ */
 .btn-primary {
-	background: var(--accent); color: #fff; border: none; border-radius: 14px;
+	background: linear-gradient(150deg, var(--accent), var(--accent-dark)); color: #fff; border: none;
+	border-radius: 999px; padding: 0.95rem; font-size: 1rem; font-weight: 700; cursor: pointer;
+	font-family: inherit; box-shadow: 0 10px 20px -8px rgba(91, 75, 209, 0.6);
+	transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.btn-primary:active { transform: translateY(1px); box-shadow: 0 4px 10px -4px rgba(91, 75, 209, 0.6); }
+.btn-primary:disabled { opacity: 0.6; box-shadow: none; cursor: default; }
+/* Équivalent visuel de :disabled pour un <a> (pas d'état disabled natif) -
+   voir goToPlayerSpace() dans player.js : bouton "Accéder à mon espace"
+   désactivé pendant le compte à rebours. */
+.btn-primary.btn-countdown { opacity: 0.6; box-shadow: none; cursor: default; pointer-events: none; }
+.btn-block { width: 100%; margin-top: 1.6rem; }
+
+.btn-secondary {
+	background: #fff; color: var(--text); border: 1.5px solid var(--border); border-radius: 999px;
 	padding: 0.9rem; font-size: 1rem; font-weight: 700; cursor: pointer; font-family: inherit;
+	transition: border-color 0.15s ease, background 0.1s ease;
 }
-.btn-primary:active { background: var(--accent-dark); }
-.btn-block { width: 100%; margin-top: 1.5rem; }
+.btn-secondary:active { background: var(--mist); }
+/* BUG TROUVÉ ET CORRIGÉ (19/10/2026, audit indépendant du mécanisme "échange
+   avec la pioche", be12a77) : contrairement à .btn-primary ci-dessus,
+   .btn-secondary n'avait JAMAIS eu de style :disabled explicite - jusqu'ici
+   sans conséquence, aucun bouton .btn-secondary n'étant désactivé
+   dynamiquement en cours de partie. Le bouton "Échanger avec la pioche"
+   (#cardModalPileExchangeBtn, voir refreshPileExchangeButton() dans
+   player-view.js) est le premier à l'être (pause/fin de tour ou déjà
+   utilisé ce tour) : sans cette règle, il restait visuellement IDENTIQUE à
+   l'état actif (même fond blanc, même texte noir, aucun grisé/opacité) -
+   seul le clic ne faisait plus rien, sans aucune indication visuelle pour
+   le joueur. Confirmé par inspection directe des captures d'écran de la
+   campagne de validation du 18-19/10/2026 (campaign-report/screenshots/
+   03, 04 et 05 - prétendument "actif", "déjà utilisé" et "grisé, déjà
+   utilisé" - visuellement indiscernables les unes des autres malgré des
+   checksums différents, donc pas un artefact de capture dupliquée mais un
+   vrai manque de style). Repris à l'identique de .btn-primary:disabled
+   ci-dessus pour rester cohérent. */
+.btn-secondary:disabled { opacity: 0.6; cursor: default; }
 
-.avatar-preview-wrap { display: flex; justify-content: center; margin-bottom: 1.25rem; }
-.avatar-preview { width: 160px; height: 160px; }
-.avatar-preview svg { width: 100%; height: 100%; display: block; }
-
-.avatar-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; background: #f3f4f6; border-radius: 12px; padding: 0.25rem; }
-.avatar-tab {
-	flex: 1; border: none; background: none; padding: 0.55rem; border-radius: 10px; font-size: 0.82rem;
-	font-weight: 600; color: var(--text-dim); cursor: pointer; font-family: inherit;
+/* ============ Avatar ============ */
+.avatar-preview-wrap { position: relative; width: 168px; margin: 0 auto 1.4rem; }
+.avatar-preview {
+	width: 168px; height: 168px; border-radius: 50%; overflow: hidden; flex-shrink: 0;
+	border: 4px solid #fff; box-shadow: 0 2px 6px rgba(23,19,57,0.12), 0 16px 30px -10px rgba(23,19,57,0.3);
+	background: var(--mist);
 }
-.avatar-tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+.avatar-preview svg, .avatar-preview img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.avatar-preview-badge {
+	position: absolute; right: -2px; bottom: 4px; width: 38px; height: 38px;
+	border-radius: 50%; background: var(--accent); color: #fff; display: flex; align-items: center;
+	justify-content: center; font-size: 1.05rem; border: 3px solid #fff; box-shadow: 0 4px 10px rgba(23,19,57,0.25);
+}
+.avatar-preview-badge-success { background: #16a34a; }
+
+.avatar-tabs, .avatar-mode-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; background: var(--mist); border-radius: 14px; padding: 0.3rem; }
+.avatar-tab, .avatar-mode-tab {
+	flex: 1; border: none; background: none; padding: 0.6rem; border-radius: 11px; font-size: 0.85rem;
+	font-weight: 700; color: var(--text-dim); cursor: pointer; font-family: inherit; transition: background 0.15s ease, color 0.15s ease;
+}
+.avatar-tab.active, .avatar-mode-tab.active { background: #fff; color: var(--accent-dark); box-shadow: 0 1px 4px rgba(23,19,57,0.12); }
 
 .avatar-options { display: flex; gap: 0.6rem; flex-wrap: wrap; min-height: 48px; }
 .option-swatch {
-	width: 48px; height: 48px; border-radius: 12px; border: 2.5px solid var(--border);
+	width: 50px; height: 50px; border-radius: 14px; border: 2.5px solid var(--border);
 	cursor: pointer; display: flex; align-items: center; justify-content: center;
-	background: #fbfcfe; font-size: 1.3rem;
+	background: var(--mist); font-size: 1.3rem; transition: border-color 0.15s ease, background 0.15s ease;
 }
-.option-swatch.selected { border-color: var(--accent); background: #f1eefe; }
+.option-swatch.selected { border-color: var(--accent); background: #efecfe; }
 
-.join-footnote { text-align: center; font-size: 0.72rem; color: var(--text-dim); margin: 0.85rem 0 0; }
+.join-footnote { text-align: center; font-size: 0.72rem; color: var(--text-dim); margin: 1rem 0 0; }
 
-#stepDone { text-align: center; }
-#stepDone h2 { margin-top: 0.5rem; }
+/* Texte explicatif secondaire, sous un titre ou une action (ex. consignes
+   sous le QR de vente) - même nom de classe que sur le tableau de bord
+   animateur (style.css), pour rester cohérent dans tout le projet, même si
+   ce sont deux feuilles de style distinctes. */
+.galilee-explainer { font-size: 0.82rem; color: var(--text-dim); text-align: center; margin: 0 0 0.9rem; line-height: 1.4; }
 
-/* ============ Bascule Galerie / Personnalisé ============ */
-.avatar-mode-tabs { display: flex; gap: 0.4rem; margin-bottom: 1rem; background: #f3f4f6; border-radius: 12px; padding: 0.25rem; }
-.avatar-mode-tab {
-	flex: 1; border: none; background: none; padding: 0.55rem; border-radius: 10px; font-size: 0.85rem;
-	font-weight: 700; color: var(--text-dim); cursor: pointer; font-family: inherit;
+/* Écran de confirmation d'inscription (stepDone) : l'avatar dépasse du bord
+   supérieur de la carte blanche (voir mockup de référence), MAIS sans jamais
+   chevaucher l'en-tête au-dessus (titre/points de progression) - remonté
+   par un utilisateur (28/08/2026, capture à l'appui) : la première version
+   remontait de 84px sans compenser l'espace, empiétant carrément sur le
+   titre "GÉCONOMICUS". Le margin-top ci-dessous compense EXACTEMENT le
+   décalage de l'avatar (même valeur, 84px) : son bord supérieur atterrit
+   donc pile là où le haut de la carte se trouvait AVANT ce chevauchement -
+   le même espace de respiration qu'avant avec l'en-tête, aucune régression
+   possible tant que cette égalité est conservée. */
+#stepDone { text-align: center; position: relative; padding-top: 100px; margin-top: 116px; }
+#stepDone .avatar-preview-wrap {
+	position: absolute; top: -84px; left: 50%; transform: translateX(-50%); margin: 0 0 1.4rem;
 }
-.avatar-mode-tab.active { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+#stepDone h2 { margin-top: 0.6rem; font-size: 1.3rem; }
+
+/* ============ Animations d'ouverture/fermeture (écran de confirmation) ============
+   Remonté par un utilisateur : rendre cet écran plus dynamique, "dans
+   l'esprit du jeu", avec un style dessin animé/cartoon (rebond exagéré,
+   déformations). Rejoue automatiquement à chaque fois que l'écran redevient
+   visible : une animation CSS repart de zéro quand un élément display:none
+   redevient affiché, pas besoin de JS pour l'entrée - seule la SORTIE (avant
+   la redirection vers l'espace personnel) a besoin d'un déclenchement
+   explicite, voir player.js. */
+@keyframes stepDoneCardEnter {
+	0% { transform: translateY(140%) rotate(-3deg); opacity: 0; }
+	50% { transform: translateY(-14px) rotate(2deg); opacity: 1; }
+	68% { transform: translateY(6px) rotate(-1.2deg); }
+	82% { transform: translateY(-3px) rotate(0.6deg); }
+	100% { transform: translateY(0) rotate(0deg); }
+}
+@keyframes stepDoneAvatarEnter {
+	0%, 30% { transform: translateX(-50%) scale(0.4) rotate(-10deg); opacity: 0; }
+	55% { transform: translateX(-50%) scale(1.18) rotate(7deg); opacity: 1; }
+	70% { transform: translateX(-50%) scale(0.9) rotate(-5deg); }
+	85% { transform: translateX(-50%) scale(1.06) rotate(3deg); }
+	100% { transform: translateX(-50%) scale(1) rotate(0deg); }
+}
+#stepDone { animation: stepDoneCardEnter 0.55s cubic-bezier(.34,1.56,.64,1) both; }
+#stepDone .avatar-preview-wrap { animation: stepDoneAvatarEnter 0.65s cubic-bezier(.34,1.56,.64,1) both; }
+
+@keyframes stepDoneCardExit {
+	to { transform: translate(-130%, 6%) rotate(-14deg) skewY(-8deg); opacity: 0; }
+}
+@keyframes stepDoneAvatarExit {
+	to { transform: translate(calc(-50% + 170%), -14%) scale(0.45) rotate(30deg) skewX(12deg); opacity: 0; }
+}
+/* Sélecteurs composés (plus spécifiques que les règles d'entrée ci-dessus) :
+   remplacent l'animation d'entrée dès que .stepDone-exit est ajoutée en JS. */
+#stepDone.stepDone-exit { animation: stepDoneCardExit 0.38s cubic-bezier(.55,0,1,0.45) forwards; }
+#stepDone.stepDone-exit .avatar-preview-wrap { animation: stepDoneAvatarExit 0.38s cubic-bezier(.55,0,1,0.45) forwards; }
+
+/* Respect des préférences d'accessibilité : pas d'animation exagérée pour
+   qui a demandé de réduire les mouvements - transition instantanée à la place. */
+@media (prefers-reduced-motion: reduce) {
+	#stepDone, #stepDone .avatar-preview-wrap,
+	#stepDone.stepDone-exit, #stepDone.stepDone-exit .avatar-preview-wrap {
+		animation: none !important;
+	}
+}
 
 /* ============ Galerie d'avatars filtrable ============ */
 .avatar-filters { display: flex; gap: 0.5rem; margin-bottom: 0.9rem; }
 .filter-select {
-	flex: 1; padding: 0.5rem 0.4rem; border-radius: 10px; border: 1.5px solid var(--border);
-	background: #fbfcfe; font-size: 0.78rem; font-family: inherit; color: var(--text);
+	flex: 1; padding: 0.55rem 0.4rem; border-radius: 11px; border: 1.5px solid var(--border);
+	background: var(--mist); font-size: 0.78rem; font-family: inherit; color: var(--text);
 }
 .avatar-gallery {
-	display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem;
-	max-height: 260px; overflow-y: auto; padding: 0.2rem;
+	display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+	max-height: 260px; overflow-y: auto; overflow-x: hidden; padding: 0.2rem;
 }
 .avatar-gallery-item {
-	aspect-ratio: 1; border-radius: 14px; border: 2.5px solid var(--border); cursor: pointer;
-	overflow: hidden; background: #fbfcfe; display: flex; align-items: center; justify-content: center;
+	/* Correctif (12/09/2026, retour utilisateur avec capture d'écran - les
+	   vignettes se chevauchaient sur plusieurs rangées) : la combinaison
+	   précédente (aspect-ratio + min-height en filet de sécurité, ajoutée le
+	   05/09/2026 pour un souci d'aplatissement sous Safari/iPadOS) créait
+	   l'écart inverse ailleurs - dès que la largeur RÉELLE d'une colonne (1/4
+	   de la largeur du conteneur, variable selon l'écran) s'éloignait des 90px
+	   supposés par min-height, la hauteur réellement rendue de chaque
+	   vignette ne correspondait plus à ce que "grid-auto-rows: auto"
+	   calculait pour la rangée, d'où le chevauchement. Remplacé par la
+	   technique "padding-top: 100%" (carré garanti par un pourcentage de la
+	   LARGEUR du conteneur, jamais dépendant du calcul d'aspect-ratio ni
+	   d'une valeur de secours en pixels) - fonctionne de façon identique et
+	   fiable sur tous les moteurs de rendu, y compris ceux où aspect-ratio
+	   posait problème. Le contenu (image/svg) est positionné en absolu par-
+	   dessus ce padding, voir la règle juste en dessous.
+	*/
+	/* padding-top: calc(100% - 5px) plutôt que 100% pile : sous le reset
+	   global border-box (ligne 54), width:100% donne une largeur EXACTE
+	   (bordure comprise), mais height:0 est impossible à honorer avec une
+	   bordure de 5px au total (2.5px de chaque côté) - le navigateur revient
+	   alors à hauteur = padding-top + bordure, quel que soit box-sizing.
+	   Sans ce -5px, le résultat était donc très légèrement rectangulaire
+	   (hauteur = largeur + 5px) plutôt que carré ; passer à content-box
+	   aurait résolu le carré mais fait déborder chaque vignette de sa
+	   colonne de grille (5px de bordure ajoutés APRÈS width:100%, jamais
+	   absorbés par la piste de la grille) - retenu comme la correction la
+	   plus sûre des deux.
+	*/
+	position: relative; width: 100%; padding-top: calc(100% - 5px); height: 0;
+	border-radius: 16px; border: 2.5px solid var(--border); cursor: pointer; overflow: hidden;
+	background: var(--mist);
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.avatar-gallery-item.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(108,92,231,0.25); }
-.avatar-gallery-item img, .avatar-gallery-item svg { width: 100%; height: 100%; object-fit: cover; }
+.avatar-gallery-item.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,111,238,0.25); }
+.avatar-gallery-item img, .avatar-gallery-item svg {
+	position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+}
 .avatar-gallery-empty { grid-column: 1 / -1; text-align: center; color: var(--text-dim); font-size: 0.82rem; padding: 1.5rem 0.5rem; }
+
+/* ============ Étape 3 : hub d'échange (vendre / scanner) ============ */
+/* Groupes de cartes repliables */
+.trade-group-header {
+	display: flex; align-items: center; gap: 0.6rem; width: 100%; text-align: left;
+	background: var(--mist); border: 1px solid var(--border); border-radius: 14px;
+	padding: 0.7rem 0.9rem; cursor: pointer; font-size: 0.92rem; font-family: inherit; margin-bottom: 0.5rem;
+}
+.trade-group-chevron { color: var(--accent-dark); font-size: 0.75rem; width: 1em; }
+.trade-group-title { font-weight: 700; flex: 1; }
+.trade-group-count { background: #e8e5fc; color: var(--accent-dark); border-radius: 999px; font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.6rem; }
+.trade-group-body { padding: 0 0 0.4rem 0.3rem; }
+.trade-card-row {
+	display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem 0.7rem; border: 1.5px solid var(--border);
+	border-radius: 14px; margin-bottom: 0.5rem; cursor: pointer; width: 100%; background: #fff; font-family: inherit;
+	transition: border-color 0.15s ease, transform 0.1s ease;
+}
+.trade-card-row:active { border-color: var(--accent); transform: scale(0.99); }
+.trade-card-thumb { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; background: var(--mist); border: 1px solid var(--border); flex-shrink: 0; }
+.trade-card-thumb-fallback {
+	width: 44px; height: 44px; border-radius: 10px; background: var(--mist); border: 1px solid var(--border);
+	display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0;
+}
+.trade-card-name { font-weight: 700; text-align: left; flex: 1; }
+/* Étape 3, monnaie libre : quantité réellement possédée (voir openSellPicker
+   - le stock de cartes est fini, contrairement à dette/troc qui n'ont pas
+   encore de vrai inventaire suivi). */
+.trade-card-owned-count { font-family: var(--font-display); font-weight: 800; color: var(--gold-dark); font-size: 0.85rem; }
+
+/* Récapitulatif carte choisie (étape prix) / carte scannée (confirmation achat) */
+/* Bloc d'info carte - contient désormais la carte composite (fond+illustration
+   +étiquette, voir .game-card plus bas) plutôt qu'une simple vignette+texte.
+   Mise à jour le 28/08/2026 : disposition verticale centrée, la carte
+   elle-même porte déjà son nom (étiquette du visuel) - plus besoin de le
+   répéter en texte à côté. */
+.trade-card-info { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 1rem; border-radius: 16px; margin-bottom: 1.1rem; }
+.trade-card-info .geco-card-lg { max-width: 170px; }
+.trade-card-info-meta { font-size: 0.82rem; color: var(--text-dim); font-weight: 700; }
+.trade-card-info-price { font-weight: 700; color: var(--gold-dark); }
+
+/* Steppers de prix (jetons faibles/moyens/forts) - couleur or : ce sont les
+   seuls chiffres de l'écran qui représentent une VALEUR d'échange réelle. */
+.price-steppers { display: flex; flex-direction: column; gap: 0.75rem; margin: 1.1rem 0 1.6rem; }
+.price-stepper { display: flex; align-items: center; justify-content: space-between; }
+.price-stepper-label { font-size: 0.9rem; font-weight: 700; }
+.price-stepper-controls { display: flex; align-items: center; gap: 0.9rem; }
+.stepper-btn {
+	width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--border); background: #fff;
+	font-size: 1.25rem; font-weight: 700; cursor: pointer; color: var(--accent-dark); font-family: inherit;
+	transition: background 0.1s ease, transform 0.1s ease;
+}
+.stepper-btn:active { background: var(--mist); transform: scale(0.92); }
+.stepper-value { min-width: 1.8em; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; color: var(--gold-dark); }
+
+/* QR affiché (vente) */
+.qr-box { display: flex; justify-content: center; margin: 0.5rem 0 0.7rem; }
+.qr-box img, .qr-box canvas { border-radius: 14px; padding: 10px; background: #fff; box-shadow: 0 2px 10px rgba(23,19,57,0.1); }
+.qr-code-text {
+	text-align: center; font-family: "SF Mono", "Courier New", monospace; font-size: 1.25rem; font-weight: 800;
+	letter-spacing: 0.15em; color: var(--text); margin: 0 0 1.2rem;
+}
+.qr-code-input {
+	text-align: center; font-family: "SF Mono", "Courier New", monospace; font-size: 1.6rem; font-weight: 800;
+	letter-spacing: 0.2em; text-transform: uppercase;
+}
+
+/* Anneau "pièce qui se vide" - signature de l'écran de vente (voir
+   player-view.js:renderQrAndCountdown pour la logique). Le cercle doré se
+   réduit avec le temps restant ; passe en gris/rouge une fois expiré. */
+.coin-timer { position: relative; width: 108px; height: 108px; margin: 0 auto 0.9rem; }
+.coin-timer-ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.coin-timer-track { fill: none; stroke: var(--mist); stroke-width: 8; }
+.coin-timer-progress {
+	fill: none; stroke: var(--gold); stroke-width: 8; stroke-linecap: round;
+	transition: stroke-dashoffset 1s linear, stroke 0.3s ease;
+}
+.coin-timer-expired .coin-timer-progress { stroke: var(--danger); }
+.coin-timer-value {
+	position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+	font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; color: var(--ink);
+}
+.coin-timer-expired .coin-timer-value { color: var(--danger); }
+
+/* Résultat (succès/échec) - refonte du 31/08/2026, code fourni en référence
+   exacte par l'utilisateur (repris quasi verbatim), centré sur la hauteur de
+   l'écran, fermeture automatique après 3s (voir showTradeResult). */
+.trade-result-v2 {
+	display: flex; flex-direction: column; align-items: center; text-align: center;
+	min-height: 60vh; justify-content: center;
+}
+.trade-result-v2-icon {
+	width: 70px; height: 70px; border-radius: 50%; display: flex; align-items: center;
+	justify-content: center; margin-bottom: 1.5rem;
+}
+.trade-result-v2-icon.success { background: linear-gradient(135deg, #66bb6a, #43a047); color: #fff; }
+.trade-result-v2-icon.success svg { width: 34px; height: 34px; }
+.trade-result-v2-icon.error { background: var(--danger-bg); color: var(--danger); font-size: 1.8rem; }
+.trade-result-v2-title { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; color: #2e7d32; margin: 0 0 1rem; }
+.trade-result-v2-title.error { color: var(--danger); }
+.trade-result-v2-desc { color: var(--text); font-size: 1.05rem; line-height: 1.5; margin: 0; }
+.trade-result-v2-divider { width: 100%; border: none; border-top: 1px solid var(--border); margin: 1.8rem 0 1.3rem; }
+.trade-result-v2-footer { width: 100%; display: flex; justify-content: space-between; align-items: flex-end; }
+.trade-result-v2-balance { display: flex; flex-direction: column; align-items: flex-start; }
+.trade-result-v2-label { font-size: 0.85rem; font-weight: 600; color: var(--text); margin-bottom: 0.5rem; }
+.trade-result-v2-amount-group { display: flex; flex-direction: column; align-items: flex-start; }
+.trade-result-v2-amount { font-family: var(--font-display); font-size: 2rem; font-weight: 800; color: var(--ink); line-height: 1; }
+.trade-result-v2-unit { font-size: 0.82rem; color: var(--text-dim); margin-top: 2px; }
+.trade-result-v2-delta { font-family: var(--font-display); font-size: 1.5rem; font-weight: 700; margin-bottom: 0.3rem; }
+.trade-result-v2-delta.positive { color: #2e7d32; }
+.trade-result-v2-delta.negative { color: var(--danger); }
+
+/* ============ Couleurs par niveau (faible/moyenne/forte/tresforte) ============
+   Analogue honnête aux couleurs par bien du mockup de référence : nos
+   données sont organisées par NIVEAU (voir CatalogSeeds côté serveur,
+   secteur=niveau pour l'instant), pas encore par bien individuel - ces
+   teintes servent de repère visuel cohérent sur tous les écrans d'échange
+   (sélection, prix, QR, confirmation). */
+.level-faible { --level-bg: #fef3c7; --level-fg: #92400e; }
+.level-moyenne { --level-bg: #dbeafe; --level-fg: #1e40af; }
+.level-forte { --level-bg: #dcfce7; --level-fg: #166534; }
+.level-tresforte { --level-bg: #ede9fe; --level-fg: #5b21b6; }
+
+.trade-card-thumb-fallback, .trade-card-thumb { background: var(--level-bg, var(--mist)); }
+.trade-card-info { background: var(--level-bg, var(--mist)); }
+.trade-card-info-meta { color: var(--level-fg, var(--text-dim)); font-weight: 700; }
+
+/* Boutons d'annulation explicite (vs le simple lien "Retour") - mockup de
+   référence : un "Annuler" visible sous le QR pendant la vente. */
+.btn-cancel-link {
+	display: block; width: 100%; text-align: center; border: none; background: none;
+	color: var(--danger); font-weight: 700; font-size: 0.88rem; cursor: pointer;
+	font-family: inherit; padding: 0.6rem 0; margin-top: 0.2rem;
+}
+
+/* Lignes de calcul (Valeur / Votre solde / Nouveau solde) - écran de
+   confirmation d'achat, sur le modèle du mockup de référence. */
+.trade-balance-rows { background: var(--mist); border-radius: 14px; padding: 0.2rem 1rem; margin-bottom: 1.1rem; }
+.trade-balance-row {
+	display: flex; align-items: center; justify-content: space-between; padding: 0.65rem 0;
+	font-size: 0.9rem; border-bottom: 1px solid var(--border);
+}
+.trade-balance-row:last-child { border-bottom: none; }
+.trade-balance-row-label { color: var(--text-dim); }
+.trade-balance-row-value { font-family: var(--font-display); font-weight: 700; }
+.trade-balance-row-value.negative { color: var(--danger); }
+.trade-balance-row-value.positive { color: #16a34a; }
+.trade-balance-row.total .trade-balance-row-label { color: var(--text); font-weight: 700; }
+.trade-balance-row.total .trade-balance-row-value { color: var(--gold-dark); font-size: 1.05rem; }
+
+/* ============================================================
+   Carte de jeu composite (fond + illustration + étiquette)
+   ============================================================
+   Remonté par l'utilisateur (28/08/2026) : une "carte" telle que le joueur
+   la voit est en réalité l'assemblage de PLUSIEURS informations superposées
+   - le fond propre au niveau (voir catalog-seeds/fonds.json,
+   fond_carte_<niveau>.png, coins arrondis déjà transparents dans le PNG
+   lui-même), l'illustration du visuel assigné (fond blanc réellement
+   transparent, vérifié par extraction du canal alpha), et l'étiquette du
+   VISUEL (voir visuels.json, champ "etiquette" - distinct du "nom" de la
+   carte, bien que les deux coïncident dans les données actuelles) affichée
+   en dessous de l'illustration, sur le fond. Un seul composant réutilisé
+   partout où une carte doit s'afficher (sélection, prix, QR, confirmation
+   d'achat, "Mes cartes") plutôt que de dupliquer cet assemblage à chaque
+   endroit. */
+.geco-card {
+	position: relative; aspect-ratio: 1149 / 1894; border-radius: 14px; overflow: hidden;
+	background: var(--mist);
+}
+.geco-card-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
+.geco-card-illustration {
+	position: absolute; top: 9%; left: 12%; width: 76%; height: 58%; object-fit: contain;
+	filter: drop-shadow(0 3px 5px rgba(0,0,0,0.15));
+}
+.geco-card-label {
+	position: absolute; left: 6%; right: 6%; bottom: 9%; text-align: center;
+	font-family: var(--font-display); font-weight: 700; color: var(--ink);
+	font-size: 0.85em; line-height: 1.15; word-break: break-word;
+}
+/* Taille "vignette" (listes, sélection) - texte proportionnellement plus
+   petit (cqw = % de la largeur du conteneur, s'adapte à la taille réelle
+   sans avoir à multiplier les règles par contexte). */
+.geco-card-sm { width: 100%; container-type: inline-size; }
+.geco-card-sm .geco-card-label { font-size: 9cqw; bottom: 7%; }
+.geco-card-lg { width: 100%; max-width: 220px; margin: 0 auto; container-type: inline-size; }
+.geco-card-lg .geco-card-label { font-size: 6.5cqw; }
+
+
+/* ============================================================
+   Refonte du 30/08/2026 (v2) : CSS/HTML fourni intégralement par
+   l'utilisateur en référence exacte pour "Mon profil", "Tableau de bord" et
+   "Mes cartes" (grille + liste), avec sa propre barre de navigation basse
+   (bouton central "scanner" en relief). Repris ici QUASI VERBATIM (mêmes
+   noms de classes, mêmes valeurs) pour que le résultat corresponde
+   exactement à ce qui a été demandé - seule différence assumée : les icônes
+   Lucide (chargées par CDN dans l'exemple fourni) sont remplacées par des
+   SVG identiques mais intégrés localement (voir js/player-view.js,
+   ICONS_SVG) - l'app doit rester utilisable sans accès internet réel
+   pendant un atelier, un principe déjà établi ailleurs dans ce projet
+   (polices, bibliothèque de QR code).
+   ============================================================ */
+:root {
+	--primary-purple: #6c5ce7;
+	--primary-purple-dark: #5849c4;
+	--text-dark: #1e2022;
+	--text-muted: #8c939e;
+	--bg-app: #f4f6fa;
+	--bg-card: #ffffff;
+	--border-color-v2: #f0f2f5;
+	--green-positive: #2ed573;
+	--card-yellow-bg: #fff8e7; --card-yellow-border: #fce1a8;
+	--card-green-bg: #f2f9f1; --card-green-border: #d4edd2;
+	--card-blue-bg: #f0f5fa; --card-blue-border: #d2e3f3;
+	--card-purple-bg: #f6f4fc; --card-purple-border: #e2daf8;
+}
+
+/* Conteneur mobile (remplace .join-shell pour les écrans du tableau de bord
+   joueur - le fond de page devient clair, comme demandé explicitement
+   ("les couleurs ne sont pas bonnes") plutôt que le dégradé indigo sombre
+   utilisé jusqu'ici). */
+.mobile-container {
+	width: 100%; max-width: 460px; margin: 0 auto; background-color: var(--bg-app);
+	min-height: 100vh; display: flex; flex-direction: column; position: relative;
+	color: var(--text-dark); font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.mobile-container * { box-sizing: border-box; }
+
+.app-header {
+	display: flex; align-items: center; justify-content: space-between;
+	padding: 1.1rem 1.1rem 0.5rem;
+}
+.page-title { font-size: 1.05rem; font-weight: 700; color: var(--text-dark); }
+.icon-btn {
+	background: none; border: none; cursor: pointer; color: var(--text-dark);
+	display: flex; align-items: center; justify-content: center; padding: 4px;
+}
+.icon-btn svg { width: 22px; height: 22px; }
+
+.main-content {
+	flex: 1; padding: 0.5rem 1.1rem 6rem; display: flex; flex-direction: column; gap: 1rem;
+}
+
+.card {
+	background-color: var(--bg-card); border-radius: 18px; padding: 1.1rem;
+	box-shadow: 0 4px 12px rgba(0,0,0,0.02);
+}
+.card-subtitle { font-size: 0.85rem; font-weight: 600; color: var(--text-dark); display: block; }
+.mb-12 { margin-bottom: 12px; }
+
+/* ============ Écran : Mon profil ============ */
+.profile-section { display: flex; flex-direction: column; align-items: center; margin: 0.4rem 0 0.6rem; }
+.avatar-wrapper {
+	width: 130px; height: 130px; border-radius: 50%; background: #fff; padding: 4px;
+	box-shadow: 0 4px 15px rgba(0,0,0,0.06); margin-bottom: 12px; display: flex;
+	align-items: center; justify-content: center; font-size: 3.4rem;
+}
+.avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.user-name-container { display: flex; align-items: center; gap: 8px; }
+.user-name { font-size: 1.3rem; font-weight: 700; color: var(--text-dark); }
+.edit-btn {
+	background-color: #fff; border: 1px solid #e2e8f0; border-radius: 50%; width: 28px; height: 28px;
+	display: flex; align-items: center; justify-content: center; color: var(--text-dark);
+	box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+}
+.edit-btn svg { width: 14px; height: 14px; }
+
+.stats-section { background-color: var(--bg-card); border-radius: 20px; padding: 1.2rem; }
+.section-title {
+	font-size: 0.72rem; font-weight: 700; color: var(--text-dark); letter-spacing: 0.5px;
+	margin-bottom: 1rem; text-transform: uppercase;
+}
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 24px; position: relative; }
+.stats-grid::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background-color: var(--border-color-v2); }
+.stat-card { display: flex; flex-direction: column; padding: 4px 0; }
+.stat-header { display: flex; align-items: center; gap: 8px; }
+.stat-icon { font-size: 1.15rem; }
+.stat-value { font-size: 1.25rem; font-weight: 800; color: var(--text-dark); }
+.stat-label { font-size: 0.82rem; color: var(--text-muted); padding-left: 28px; }
+
+/* ============ Écran : Tableau de bord ============ */
+.balance-card, .evolution-card { display: flex; justify-content: space-between; align-items: center; }
+.balance-amount { font-size: 1.9rem; font-weight: 800; color: var(--text-dark); line-height: 1.1; margin-top: 4px; }
+.balance-unit { font-size: 0.82rem; color: var(--text-muted); }
+.coin-icon-wrapper { font-size: 2.3rem; filter: drop-shadow(0 4px 8px rgba(243,156,18,0.3)); }
+.evolution-amount { font-size: 1.7rem; font-weight: 800; color: var(--green-positive); line-height: 1.1; margin-top: 4px; }
+.evolution-amount.negative { color: var(--danger, #dc2626); }
+.evolution-period { font-size: 0.78rem; color: var(--text-muted); }
+.chart-container { width: 105px; height: 52px; }
+.sparkline-chart { width: 100%; height: 100%; overflow: visible; }
+
+.activity-body { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 10px; gap: 12px; }
+.activity-text { font-size: 0.86rem; color: #333; line-height: 1.4; flex: 1; }
+.activity-icon-badge {
+	background-color: #f8f9fa; border-radius: 12px; width: 38px; height: 38px;
+	display: flex; align-items: center; justify-content: center; color: #888; flex-shrink: 0;
+}
+.activity-icon-badge svg { width: 18px; height: 18px; }
+.activity-footer { display: flex; justify-content: flex-end; margin-top: 4px; }
+.activity-time { font-size: 0.74rem; color: var(--text-muted); }
+
+.leaderboard-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+/* Remonté par l'utilisateur (24/10/2026, PDF "Retours - 20261024", page 1) :
+   "la section Classement de l'écran d'accueil doit montrer TOUS les joueurs
+   (ou être scrollable)" - utilisée uniquement pour l'APERÇU du tableau de
+   bord (voir renderLeaderboardInto() dans player-view.js), jamais pour
+   l'écran "Classement" dédié (liste complète, déjà sans contrainte de
+   hauteur). */
+.leaderboard-list--scrollable { max-height: 260px; overflow-y: auto; padding-right: 2px; }
+.leaderboard-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.player-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.player-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.avatar-badge {
+	width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center;
+	justify-content: center; color: #fff; font-weight: 700; font-size: 0.85rem;
+	/* BUG TROUVÉ ET CORRIGÉ (25/10/2026, remonté par l'utilisateur : "des
+	   joueurs sont coupés en haut en bas et sur les côtés" dans le classement
+	   de l'écran d'accueil) : .player-info est un conteneur flex, et cette
+	   pastille (32x32) n'avait ni flex-shrink:0 ni flex-basis explicite - dès
+	   que .player-name (lui aussi flex, voir plus bas) manquait de place (nom
+	   long, écran étroit), le navigateur réduisait la LARGEUR de la pastille
+	   pour lui faire de la place (comportement par défaut flex-shrink:1 sur
+	   l'axe principal), sans jamais toucher sa HAUTEUR (fixée en dehors de
+	   l'axe flex) - le cercle (border-radius:50%, voir .avatar-badge-photo
+	   ci-dessous) devenait donc une ELLIPSE, et l'image/SVG à l'intérieur
+	   (width/height:100%, voir .avatar-img) suivait cette forme déformée :
+	   recadrée visiblement sur les côtés (ellipse plus étroite que haute) ET
+	   en haut/bas selon le degré de compression - jamais un simple effet
+	   object-fit:cover normal (qui, lui, recadre un portrait non carré de
+	   façon symétrique et prévisible, pas un bug). Corrigé par flex-shrink:0
+	   (la pastille garde TOUJOURS ses 32x32 exacts, c'est .player-name qui
+	   cède la place en se tronquant avec une ellipsis, voir .player-name
+	   ci-dessous) - vérifié par capture Playwright avec des noms de joueurs
+	   volontairement longs, avant/après. */
+	flex-shrink: 0;
+}
+/* BUG TROUVÉ ET CORRIGÉ (25/10/2026, remonté par l'utilisateur après le
+   correctif ci-dessus : "la bordure du CSS est toujours coupée... essaie de
+   faire en sorte que le bord de l'image violet de l'avatar ne soit pas
+   coupé") : un box-shadow (ombre portée EN DEHORS de la boîte de bordure,
+   donc hors de la zone de peinture normale de l'élément) ne survit pas à
+   overflow:hidden posé sur ce MÊME élément - or .avatar-badge-photo (plus
+   bas, variante "photo" systématiquement combinée à .me pour un joueur
+   suivi avec avatar réel) pose justement overflow:hidden pour rogner
+   proprement l'image en cercle. Le anneau violet se retrouvait donc
+   lui-même rogné, visible seulement par fragments selon le cadrage de
+   l'image (jamais un cercle complet). Suggestion de l'utilisateur reprise
+   telle quelle : outline (qui, contrairement à box-shadow, est posé par
+   dessus la boîte sans dépendre de l'empilement de peinture coupé par
+   overflow:hidden) + outline-offset NÉGATIF pour ramener l'anneau
+   ENTIÈREMENT à l'intérieur du cercle de 32x32 (jamais à cheval sur son
+   bord, qui serait justement la zone rognée par overflow:hidden) -
+   fonctionne de façon identique pour .avatar-badge (lettre colorée, pas de
+   overflow:hidden, mais garde le même mécanisme pour les deux variantes,
+   plus simple à maintenir qu'un cas particulier par variante). */
+.avatar-badge.me { outline: 2px solid var(--primary-purple); outline-offset: -2px; }
+/* Portrait réel (24/10/2026, même PDF, page 1 : "remplacer les badges
+   'lettre colorée' du classement par de petits portraits avatar réels") -
+   contenu injecté par buildProfileAvatarHtml() (img ou SVG), plus de fond
+   coloré/initiale, juste un cadre rond cohérent avec .avatar-wrapper. */
+.avatar-badge-photo {
+	background: #fff; border-radius: 50%; overflow: hidden; font-size: 1.1rem;
+	box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+}
+/* object-fit:cover + object-position:center (25/10/2026, même correctif
+   que ci-dessus) : la règle générique .avatar-img (plus haut dans ce
+   fichier) pose déjà ces deux propriétés, mais les répéter ICI rend le
+   centrage du recadrage explicite pour ce contexte précis (portrait
+   potentiellement non carré dans une pastille de petite taille), plutôt que
+   de dépendre silencieusement d'une règle définie ailleurs dans le fichier. */
+.avatar-badge-photo .avatar-img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+.bg-teal { background-color: #00838f; }
+.bg-pink { background-color: #a87994; }
+.bg-purple { background-color: #6c5ce7; }
+.player-name {
+	font-size: 0.88rem; font-weight: 600; color: var(--text-dark);
+	/* Complète le correctif ci-dessus (.avatar-badge, flex-shrink:0) : c'est
+	   désormais bien le NOM qui cède la place sur un écran étroit/un nom
+	   long, jamais plus l'avatar - tronqué proprement avec une ellipsis
+	   plutôt que de déborder ou de forcer un retour à la ligne qui cassait
+	   l'alignement vertical de la ligne. */
+	min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.player-score { font-size: 0.92rem; font-weight: 700; color: var(--text-dark); }
+
+/* ============ Écran "Accueil" : ligne avatar+nom (24/10/2026, PDF "Retours
+   - 20261024", page 1) - même style que .avatar-wrapper du Profil, en plus
+   petit, avec le nom du joueur juste à droite. ============ */
+.home-identity-row { display: flex; align-items: center; gap: 12px; margin: 0.2rem 0 0.9rem; }
+.home-identity-avatar {
+	width: 52px; height: 52px; border-radius: 50%; background: #fff; padding: 3px;
+	box-shadow: 0 3px 10px rgba(0,0,0,0.08); display: flex; align-items: center;
+	justify-content: center; font-size: 1.5rem; flex-shrink: 0;
+}
+.home-identity-avatar .avatar-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.home-identity-name { font-size: 1.05rem; font-weight: 700; color: var(--text-dark); }
+
+/* Sous-lignes "crédits en cours"/"reste à rembourser" de la carte Solde
+   (même PDF, page 1 et page 2) - dette+smartphone uniquement. */
+.balance-credit-sublines { margin-top: 6px; }
+.balance-credit-subline { font-size: 0.74rem; color: var(--text-muted); line-height: 1.35; }
+
+/* Même bloc Solde+crédits, réutilisé sur l'écran "Mes cartes" (page 2 du
+   même PDF) - juste un peu d'espace avant la barre de filtres grille/liste. */
+.my-cards-credit-summary { margin: 0.85rem 1.1rem 0; }
+
+/* ============ Écran : Mes cartes (grille + liste) ============ */
+.cards-filter-bar { display: flex; justify-content: space-between; align-items: center; padding: 0.85rem 1.1rem 0.6rem; }
+.filter-label { font-size: 0.82rem; font-weight: 600; color: var(--text-dark); margin-right: 8px; }
+.view-toggle { display: flex; align-items: center; }
+.toggle-buttons { display: flex; background-color: #fff; border-radius: 10px; padding: 2px; border: 1px solid #e2e8f0; }
+.toggle-btn { background: none; border: none; padding: 6px; border-radius: 8px; cursor: pointer; color: var(--text-dark); display: flex; align-items: center; justify-content: center; }
+.toggle-btn svg { width: 16px; height: 16px; }
+.toggle-btn.active { background-color: var(--primary-purple); color: #fff; }
+.sort-selector, .sort-selector-full { display: flex; align-items: center; }
+.sort-selector-full { width: 100%; justify-content: flex-end; }
+.select-wrapper { position: relative; display: flex; align-items: center; }
+.custom-select {
+	appearance: none; background-color: #fff; border: 1px solid #dcdfe6; border-radius: 10px;
+	padding: 8px 32px 8px 12px; font-size: 0.82rem; font-weight: 600; color: var(--text-dark);
+	outline: none; cursor: pointer; font-family: inherit;
+}
+.select-icon { position: absolute; right: 10px; width: 16px; height: 16px; color: var(--text-dark); pointer-events: none; }
+
+.category-section { display: flex; flex-direction: column; gap: 8px; }
+.category-header { display: flex; justify-content: space-between; align-items: center; }
+.category-title { font-size: 0.92rem; font-weight: 700; color: var(--text-dark); }
+.category-count { font-size: 0.82rem; font-weight: 600; color: var(--text-dark); }
+.cards-scroll-container { display: flex; gap: 12px; overflow-x: auto; padding: 4px 0 10px; margin: 0 -1.1rem; padding-left: 1.1rem; padding-right: 1.1rem; }
+
+.game-card {
+	min-width: 100px; width: 100px; height: 135px; border-radius: 12px; padding: 8px;
+	display: flex; flex-direction: column; justify-content: space-between; position: relative;
+	border: 1px solid transparent; box-shadow: 0 3px 8px rgba(0,0,0,0.04); flex-shrink: 0;
+}
+.card-yellow { background-color: var(--card-yellow-bg); border-color: var(--card-yellow-border); }
+.card-green { background-color: var(--card-green-bg); border-color: var(--card-green-border); }
+.card-blue { background-color: var(--card-blue-bg); border-color: var(--card-blue-border); }
+.card-purple { background-color: var(--card-purple-bg); border-color: var(--card-purple-border); }
+.card-name { font-size: 0.72rem; font-weight: 600; color: var(--text-dark); }
+.card-image-wrapper { display: flex; justify-content: center; align-items: center; flex: 1; }
+.card-emoji { font-size: 2.1rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1)); }
+.card-image-wrapper img { max-width: 90%; max-height: 90%; object-fit: contain; }
+.card-quantity-badge {
+	position: absolute; bottom: 8px; right: 8px; background-color: var(--primary-purple); color: #fff;
+	font-size: 0.62rem; font-weight: 700; padding: 2px 6px; border-radius: 10px;
+}
+
+.cards-list-view {
+	list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px;
+}
+/* Remonté par l'utilisateur (31/08/2026) : liste et grille partagent
+   désormais la même structure .category-section/.category-header (voir
+   groupCardsForDisplay dans player-view.js) - le même espacement
+   header->contenu (gap: 8px, voir .category-section) s'applique donc
+   naturellement aux deux vues, "un affichage de cartes qui démarre à la
+   même hauteur qu'en vue vignettes" sans marge spécifique à ajouter ici. */
+.card-list-item {
+	background-color: var(--bg-card); border-radius: 16px; padding: 10px 14px; display: flex;
+	align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+}
+.item-left { display: flex; align-items: center; gap: 14px; }
+.item-thumb {
+	width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center;
+	justify-content: center; font-size: 1.4rem; flex-shrink: 0; overflow: hidden;
+}
+.item-thumb img { width: 82%; height: 82%; object-fit: contain; }
+.item-name { font-size: 0.92rem; font-weight: 600; color: var(--text-dark); }
+.item-right { display: flex; align-items: center; gap: 16px; }
+.item-value { font-size: 1.02rem; font-weight: 700; color: var(--text-dark); }
+.item-quantity-badge { background-color: var(--primary-purple); color: #fff; font-size: 0.72rem; font-weight: 700; padding: 4px 8px; border-radius: 8px; display: inline-block; }
+
+.empty-state-v2 { text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 2rem 1rem; }
+
+/* ============ Barre de navigation inférieure (bouton scan central) ============ */
+.bottom-nav {
+	position: fixed; bottom: 0; left: 0; right: 0; max-width: 460px; margin: 0 auto;
+	height: 70px; background-color: var(--bg-card); display: flex; justify-content: space-around;
+	align-items: center; border-top: 1px solid var(--border-color-v2); padding: 0 10px; z-index: 10;
+}
+.nav-item {
+	display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none;
+	color: var(--text-muted); font-size: 0.68rem; font-weight: 500; flex: 1; background: none;
+	border: none; cursor: pointer; font-family: inherit;
+}
+.nav-item svg { width: 20px; height: 20px; }
+.nav-item.active { color: var(--primary-purple); }
+.scan-btn-wrapper { position: relative; top: -12px; }
+.scan-btn {
+	width: 52px; height: 52px; background-color: var(--primary-purple); border-radius: 50%;
+	display: flex; align-items: center; justify-content: center; color: #fff;
+	box-shadow: 0 4px 10px rgba(108,92,231,0.4);
+}
+.scan-btn svg { width: 24px; height: 24px; }
+
+/* ============================================================
+   Modal carte agrandie + retournement 3D (30/08/2026) - CSS fourni par
+   l'utilisateur en référence exacte, repris quasi verbatim (adapté à nos
+   noms de variables --primary-purple/--text-dark/etc déjà en place).
+   ============================================================ */
+.game-card, .card-list-item { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.game-card:active, .card-list-item:active { transform: scale(0.96); }
+
+.card-modal-overlay {
+	position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+	background-color: rgba(0,0,0,0.45); backdrop-filter: blur(3px);
+	z-index: 1000; display: flex; flex-direction: column; justify-content: center; align-items: center;
+	opacity: 0; pointer-events: none; transition: opacity 0.3s ease;
+}
+.card-modal-overlay.active { opacity: 1; pointer-events: auto; }
+.modal-card-wrap { position: relative; }
+.modal-close-btn {
+	position: absolute; top: -38px; right: 0; background: none; border: none;
+	color: #ffffff; cursor: pointer; z-index: 1010; padding: 6px;
+}
+.modal-close-btn::before {
+	/* Croix dessinée en CSS pur (voir ICONS_SVG dans player-view.js pour le
+	   reste des icônes - ici un simple pseudo-élément suffit, pas besoin de
+	   charger une icône de plus pour un seul usage). */
+	content: "✕"; font-size: 1.6rem; line-height: 1;
+}
+
+.flip-card { width: 250px; height: 370px; perspective: 1000px; transform: scale(0.7); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.27); }
+.card-modal-overlay.active .flip-card { transform: scale(1); }
+.flip-card-inner {
+	position: relative; width: 100%; height: 100%; text-align: center;
+	transition: transform 0.6s cubic-bezier(0.4, 0.2, 0.2, 1);
+	transform-style: preserve-3d; cursor: grab;
+}
+.flip-card-inner:active { cursor: grabbing; }
+.flip-card.is-flipped .flip-card-inner { transform: rotateY(180deg); }
+
+.flip-card-front, .flip-card-back {
+	position: absolute; width: 100%; height: 100%; -webkit-backface-visibility: hidden; backface-visibility: hidden;
+	border-radius: 24px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between;
+	box-shadow: 0 15px 35px rgba(0,0,0,0.2); border: 4px solid rgba(255,255,255,0.8);
+}
+.flip-card.card-yellow .flip-card-front, .flip-card.card-yellow .flip-card-back { background-color: var(--card-yellow-bg); border-color: #fbd685; }
+.flip-card.card-green .flip-card-front, .flip-card.card-green .flip-card-back { background-color: var(--card-green-bg); border-color: #bce3b8; }
+.flip-card.card-blue .flip-card-front, .flip-card.card-blue .flip-card-back { background-color: var(--card-blue-bg); border-color: #badaf5; }
+.flip-card.card-purple .flip-card-front, .flip-card.card-purple .flip-card-back { background-color: var(--card-purple-bg); border-color: #d8ccf7; }
+
+.modal-card-header { display: flex; justify-content: space-between; align-items: center; }
+.modal-card-title { font-size: 1.4rem; font-weight: 800; color: var(--text-dark); }
+.modal-card-icon { font-size: 1.2rem; font-weight: 700; color: var(--text-muted); }
+.modal-card-center { display: flex; justify-content: center; align-items: center; flex: 1; }
+.modal-card-center img { max-width: 75%; max-height: 75%; object-fit: contain; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.12)); }
+.modal-big-emoji { font-size: 6rem; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.12)); }
+
+.flip-card-back { transform: rotateY(180deg); align-items: center; }
+.qr-container { background-color: #ffffff; padding: 12px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); margin: 10px 0; }
+.qr-instruction { font-size: 0.8rem; color: #4a4a4a; line-height: 1.3; padding: 0 10px; font-weight: 500; }
+.qr-timer { display: flex; align-items: center; gap: 6px; color: var(--primary-purple); font-weight: 700; font-size: 1rem; }
+.qr-timer svg { width: 18px; height: 18px; }
+
+/* Étape "prix" au dos, avant de générer le QR (pas dans la référence - notre
+   jeu impose un prix librement fixé par le vendeur, contrairement au mockup
+   qui montrait un QR déjà prêt) - steppers compacts, même logique que
+   .price-stepper ailleurs mais resserrée pour tenir dans la carte. */
+.modal-price-steppers { display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+.modal-price-stepper { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; }
+.modal-price-stepper-controls { display: flex; align-items: center; gap: 0.5rem; }
+.modal-stepper-btn {
+	width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid rgba(0,0,0,0.15); background: #fff;
+	font-size: 1rem; font-weight: 700; cursor: pointer; color: var(--primary-purple); font-family: inherit; line-height:1;
+}
+.modal-stepper-value { min-width: 1.4em; text-align: center; font-weight: 700; font-size: 0.95rem; }
+.modal-generate-qr-btn {
+	background-color: var(--primary-purple); color: #fff; border: none; border-radius: 999px;
+	padding: 0.6rem; font-size: 0.85rem; font-weight: 700; cursor: pointer; font-family: inherit; width: 100%; margin-top: 0.4rem;
+}
+
+/* ============================================================
+   Écran caméra plein écran (30/08/2026) - CSS fourni par l'utilisateur en
+   référence exacte (viseur à coins + ligne laser + barre d'outils basse),
+   adapté pour habiller la VRAIE caméra déjà fonctionnelle (voir openScan/
+   scanTick dans player-view.js) plutôt qu'un aperçu factice - la référence
+   n'avait pas de vraie caméra à montrer, nous si. Écran géré comme les
+   autres (voir SCREENS/showScreen), pas un système .active séparé : une
+   simple animation d'entrée (voir scannerModalEnter) suffit à retrouver
+   l'effet de zoom demandé sans dupliquer un mécanisme de visibilité.
+   ============================================================ */
+.scanner-modal {
+	position: absolute; inset: 0; background-color: #121418; z-index: 2000; border-radius: 24px; overflow: hidden;
+	display: flex; flex-direction: column; justify-content: space-between;
+	animation: scannerModalEnter 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes scannerModalEnter { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .scanner-modal { animation: none; } }
+
+.scanner-header { display: flex; align-items: center; justify-content: space-between; padding: 1.1rem 1.1rem 0.6rem; }
+.scanner-title { font-size: 1rem; font-weight: 600; color: #ffffff; }
+.icon-btn-light { background: none; border: none; color: #ffffff; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 6px; }
+.icon-btn-light svg { width: 22px; height: 22px; }
+
+.camera-viewport { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; overflow: hidden; }
+.camera-feed-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.scanner-target-box {
+	width: 240px; height: 330px; position: relative; z-index: 5; border-radius: 20px;
+	box-shadow: 0 0 0 4000px rgba(0,0,0,0.55);
+}
+.corner { position: absolute; width: 28px; height: 28px; border-color: var(--primary-purple); border-style: solid; pointer-events: none; }
+.corner-top-left { top: -2px; left: -2px; border-width: 4px 0 0 4px; border-top-left-radius: 16px; }
+.corner-top-right { top: -2px; right: -2px; border-width: 4px 4px 0 0; border-top-right-radius: 16px; }
+.corner-bottom-left { bottom: -2px; left: -2px; border-width: 0 0 4px 4px; border-bottom-left-radius: 16px; }
+.corner-bottom-right { bottom: -2px; right: -2px; border-width: 0 4px 4px 0; border-bottom-right-radius: 16px; }
+
+.scan-laser-line {
+	position: absolute; left: 10px; right: 10px; height: 2px;
+	background: linear-gradient(90deg, transparent, var(--primary-purple), #a29bfe, transparent);
+	box-shadow: 0 0 8px var(--primary-purple); z-index: 10; animation: scanMove 2.5s infinite ease-in-out;
+}
+@keyframes scanMove { 0% { top: 15px; opacity: 0.3; } 50% { top: calc(100% - 15px); opacity: 1; } 100% { top: 15px; opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .scan-laser-line { animation: none; top: 50%; } }
+
+.scanner-instruction { position: relative; z-index: 5; margin-top: 24px; color: #e0e0e0; font-size: 0.82rem; text-align: center; max-width: 240px; line-height: 1.3; }
+#scanCamera .field-error { position: relative; z-index: 5; margin-top: 1rem; }
+
+.scanner-bottom-bar { display: flex; justify-content: space-around; align-items: center; padding: 15px 20px 20px; background-color: #121418; }
+.scanner-tool-btn { background: none; border: none; color: #aaaaaa; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.7rem; cursor: pointer; font-family: inherit; }
+.tool-icon-circle { width: 38px; height: 38px; border-radius: 50%; background-color: #22262e; display: flex; align-items: center; justify-content: center; color: #ffffff; }
+.tool-icon-circle svg { width: 18px; height: 18px; }
+.scanner-flash-btn {
+	width: 52px; height: 52px; border-radius: 50%; background-color: #ffffff; border: none;
+	display: flex; align-items: center; justify-content: center; color: #121418; cursor: pointer;
+	box-shadow: 0 0 15px rgba(255,255,255,0.2); transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.scanner-flash-btn svg { width: 22px; height: 22px; }
+.scanner-flash-btn.active { background-color: #f1c40f; color: #ffffff; box-shadow: 0 0 20px rgba(241,196,15,0.6); }
+
+/* ============================================================
+   Décomposition en jetons physiques (31/08/2026) - remonté par
+   l'utilisateur : "important pour pouvoir vérifier, comparer et s'assurer
+   que tout soit correct... pour que les joueurs comprennent ce qui se
+   passe", cohérent avec l'assistant animateur (même algorithme, voir
+   computeTokenBreakdown dans player-view.js).
+   ============================================================ */
+.token-breakdown { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+.token-chip {
+	display: inline-flex; align-items: center; font-size: 0.72rem; font-weight: 700;
+	padding: 0.2rem 0.55rem; border-radius: 999px; background: var(--bg-app, #f4f6fa); color: var(--text-muted);
+}
+.token-chip.token-weak { background: #fff3cd; color: #92400e; }
+.token-chip.token-medium { background: #dbeafe; color: #1e40af; }
+.token-chip.token-strong { background: #dcfce7; color: #166534; }
+
+/* ============================================================
+   Animation "Carré encaissé" (31/08/2026) - inspirée d'un code de référence
+   fourni par l'utilisateur (Web Animations API), adaptée pour utiliser les
+   vraies cartes du joueur et le fond indigo/violet déjà établi ailleurs
+   dans l'app (--bg/--bg-gradient-end) plutôt qu'un fond noir générique.
+   ============================================================ */
+.square-anim-overlay {
+	/* position/largeur : voir le commentaire détaillé sur .death-anim-overlay
+	   plus bas dans ce fichier (correctif du 04/10/2026, même cause). */
+	position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 460px;
+	transform: translateX(-50%); z-index: 3000;
+	background: radial-gradient(120% 90% at 50% -10%, var(--bg-gradient-end), var(--bg) 60%);
+	display: flex; flex-direction: column; align-items: center; justify-content: center;
+	opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+	overflow: hidden;
+}
+.square-anim-overlay.active { opacity: 1; pointer-events: auto; }
+.square-anim-title {
+	font-family: var(--font-display); font-weight: 800; font-size: 1.3rem; color: #fff;
+	text-align: center; margin-bottom: 1.5rem; text-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+.square-anim-subtitle {
+	font-size: 0.9rem; color: rgba(255,255,255,0.85); text-align: center; margin-top: 1.5rem; min-height: 1.3em;
+}
+.square-anim-board {
+	display: flex; gap: 14px; justify-content: center; align-items: center;
+	perspective: 1000px; transform-style: preserve-3d; will-change: transform;
+}
+.square-anim-board.shake-impact { animation: squareAnimShake 450ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@keyframes squareAnimShake {
+	0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+	10%  { transform: translate3d(-10px, 7px, 0) rotate(-1.2deg); }
+	20%  { transform: translate3d(9px, -7px, 0) rotate(1deg); }
+	30%  { transform: translate3d(-7px, 5px, 0) rotate(-0.6deg); }
+	40%  { transform: translate3d(5px, -4px, 0) rotate(0.4deg); }
+	60%  { transform: translate3d(-3px, 2px, 0) rotate(-0.2deg); }
+	100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) { .square-anim-board.shake-impact { animation: none; } }
+
+.square-anim-card { width: 70px; will-change: transform, opacity; }
+.square-anim-card .geco-card { box-shadow: 0 4px 15px rgba(0,0,0,0.4); }
+.square-anim-card.promoted .geco-card {
+	box-shadow: 0 0 20px rgba(255,215,0,0.6), 0 4px 15px rgba(0,0,0,0.4);
+	outline: 3px solid #ffd700; outline-offset: 2px; border-radius: 14px;
+}
+
+.square-anim-flash {
+	position: fixed; width: 250px; height: 250px; margin-left: -125px; margin-top: -125px;
+	border-radius: 50%;
+	background: radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(255,215,0,0.8) 35%, rgba(124,111,238,0.35) 60%, rgba(0,0,0,0) 75%);
+	pointer-events: none; z-index: 3010; will-change: transform, opacity;
+}
+.square-anim-particle {
+	position: fixed; pointer-events: none; z-index: 3005; will-change: transform, opacity;
+	font-size: 1.1rem;
+}
+
+/* ============================================================
+   Animation "Mort du joueur" (26/09/2026) - inspirée d'un code de
+   référence fourni par l'utilisateur (dézoom rapide depuis la lune +
+   "coup de tampon" du titre), adaptée pour réutiliser l'image de fond
+   fournie (img/death-background.jpg) et le texte multilingue vectoriel
+   de js/vendor/cartoon-text.js plutôt que le gradient orange/cyan codé en
+   dur du mockup d'origine (voir le commentaire en tête de ce fichier
+   vendorisé pour le raisonnement complet - décision confirmée avec
+   l'utilisateur avant implémentation). z-index légèrement au-dessus de
+   .square-anim-overlay (3000) : une mort efface toujours les cartes du
+   joueur, un chevauchement avec un carré en cours n'est donc pas
+   attendu en pratique, mais autant trancher l'ordre explicitement plutôt
+   que de laisser un cas limite indéterminé.
+
+   BUG TROUVÉ ET CORRIGÉ (04/10/2026, remonté par l'utilisateur sur iPad en
+   mode paysage) : "le jeu est bon (avec son fond bleu-violet de chaque
+   côté) mais l'animation ne fonctionne pas pareil. Il faudrait qu'elle
+   soit dans le même espace que l'écran de jeu." Cause : `.mobile-container`
+   (l'écran de jeu normal) est plafonné à 460px de large et centré - sur un
+   écran plus large que ça (iPad en paysage, grand écran de bureau...), le
+   fond de la PAGE (dégradé indigo/violet) reste visible de chaque côté,
+   l'app elle-même restant étroite. `.death-anim-overlay`/
+   `.rebirth-anim-overlay`/`.anim-flash-overlay`/`.square-anim-overlay`
+   utilisaient `position: fixed; inset: 0`, qui couvre TOUJOURS le
+   viewport RÉEL quel que soit l'ancêtre (même imbriqués dans
+   `.mobile-container`, `position: fixed` ignore ce parent sauf s'il porte
+   lui-même un `transform` - ce qui n'est pas le cas ici) : l'animation
+   s'étalait donc sur toute la largeur de l'iPad, débordant visuellement
+   du cadre de 460px où se déroule le reste du jeu. Corrigé en reprenant
+   EXACTEMENT le même plafond/centrage que `.mobile-container`
+   (`max-width: 460px` + centrage par `left: 50%; transform:
+   translateX(-50%)`) plutôt que `inset: 0` - jamais `position: absolute`
+   calé sur `.mobile-container` (qui aurait perdu le comportement
+   "toujours visible quel que soit le défilement" de `position: fixed`,
+   utile si l'animation se déclenche pendant que le joueur a défilé plus
+   bas dans un onglet). Les calculs de `background-size: cover`/positions
+   déjà précisément mesurés (zoom, cercle doré de renaissance...) restent
+   corrects sans aucun changement pour LE FOND lui-même (`.death-anim-zoom`/
+   `.rebirth-anim-zoom`, en `background-size: cover` - un pourcentage de la
+   boîte de CET élément, jamais du viewport, rétrécir sa largeur ne change
+   que l'échelle de "cover", déjà gérée par ces calculs).
+   CORRECTIF APPORTÉ APRÈS COUP (04/10/2026, même jour - voir le commentaire
+   détaillé sur .rebirth-anim-avatar-circle plus bas) : cette affirmation
+   était en réalité FAUSSE pour l'avatar de renaissance lui-même
+   (.rebirth-anim-avatar-circle) - ses `left`/`top`/`width` étaient
+   exprimés en `vw`/`vh` (TOUJOURS relatifs au viewport, jamais à cette
+   boîte plafonnée), pas en pourcentage comme annoncé ici - avatar affiché
+   2,5× trop grand sur un écran large, repéré par l'utilisateur en
+   comparant à la maquette fournie. Corrigé en `cqw`/`cqh` (container
+   query). Les autres éléments cités ci-dessus (fonds en `background-size:
+   cover`, positions en `%`) n'avaient pas ce défaut, seul l'avatar l'avait.
+   ============================================================ */
+.death-anim-overlay {
+	position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 460px;
+	transform: translateX(-50%); z-index: 3050;
+	display: flex; align-items: center; justify-content: center;
+	opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+	overflow: hidden; background: #05070d;
+}
+.death-anim-overlay.active { opacity: 1; pointer-events: auto; }
+
+.death-anim-zoom {
+	position: absolute; inset: 0;
+	background-image: url("/img/death-background.jpg");
+	background-size: cover; background-position: center; background-repeat: no-repeat;
+	/* Origine proche de la lune dans l'image fournie : le dézoom part de là
+	   plutôt que du centre géométrique de l'écran (mesuré précisément sur
+	   img/death-background.jpg lors de la seconde relecture du 26/09/2026). */
+	transform-origin: 50% 44%;
+	/* Timing revu (27/09/2026, demande utilisateur explicite, inspiré du
+	   fichier de référence "test1.html" fourni pour rendre la séquence "plus
+	   dynamique") : dézoom raccourci de 0,72s à 0,55s, courbe reprise du
+	   fichier de référence (cubic-bezier(0.16,1,0.3,1), un "ease-out" plus
+	   franc) - voir player-view.js, DEATH_ANIM_DEZOOM_MS, qui doit rester
+	   synchronisée avec cette durée. */
+	transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+	will-change: transform;
+}
+.death-anim-zoom.zoomed-in { transform: scale(3.6); }
+.death-anim-zoom.zoomed-out { transform: scale(1); }
+.death-anim-zoom.shake-impact { animation: deathAnimShake 450ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@keyframes deathAnimShake {
+	0%   { transform: scale(1) translate(0, 0) rotate(0deg); }
+	15%  { transform: scale(1) translate(-10px, 8px) rotate(-1.5deg); }
+	30%  { transform: scale(1) translate(9px, -7px) rotate(1.5deg); }
+	45%  { transform: scale(1) translate(-6px, -4px) rotate(-0.8deg); }
+	60%  { transform: scale(1) translate(5px, 4px) rotate(0.8deg); }
+	75%  { transform: scale(1) translate(-3px, 1px) rotate(0deg); }
+	100% { transform: scale(1) translate(0, 0) rotate(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+	.death-anim-zoom { transition: none; }
+	.death-anim-zoom.shake-impact { animation: none; }
+}
+
+.death-anim-title-host {
+	position: relative; z-index: 1; width: 82%; max-width: 420px;
+	opacity: 0; will-change: transform, opacity;
+	filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55));
+}
+.death-anim-title-host.stamp-in { animation: deathAnimStampSlam 380ms cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards; }
+/* Remonté par l'utilisateur (24/10/2026, PDF "Retours - 20261024", page 7) :
+   sur Apple (iPad/iPhone, Safari ET Chrome iOS - les deux reposent sur le
+   même moteur WebKit imposé par Apple, contrairement à Android où Chrome
+   utilise Blink) les textes de CES animations plein écran ("Stop !",
+   "Commencez !", "Prison !" - et par construction aussi "Mort du joueur"/
+   "Renaissance !", qui partagent CE MÊME keyframe, voir les sélecteurs
+   .stamp-in plus bas dans ce fichier) apparaissent flous ou invisibles,
+   alors que tout fonctionne normalement sur Android. DIAGNOSTIC (non
+   vérifiable sur un vrai appareil Apple dans cet environnement, documenté
+   ici en toute transparence) : deux défauts cumulés, tous deux dans CE
+   keyframe, avant ce correctif.
+   1) `filter: blur(10px)` -> `filter: blur(0)` ANIME LA PROPRIÉTÉ `filter`
+      SUR UN ÉLÉMENT dont le style de base (voir .death-anim-title-host,
+      .turnstart-anim-title-host&co ci-dessous) déclare DÉJÀ un `filter:
+      drop-shadow(...)` statique. Une animation CSS sur `filter` REMPLACE
+      entièrement la valeur de la propriété pendant toute sa durée (elle ne
+      s'additionne PAS à la valeur statique) - le drop-shadow disparaît donc
+      pendant les 380ms de l'animation, ce qui est déjà une perte visuelle
+      mineure en soi, mais surtout : aucun des paliers 85%/100% ne redéclare
+      `filter` - par la spécification CSS Animations, la propriété reste
+      alors figée à sa dernière valeur EXPLICITE (celle du palier 70%, donc
+      "blur(0)") une fois l'animation terminée (`forwards`), et ne revient
+      JAMAIS au drop-shadow statique d'origine. 2) `will-change: ...,
+      filter` (voir les mêmes sélecteurs) demande explicitement au moteur de
+      préparer une couche composée séparément accélérée GPU pour la
+      propriété `filter` - combinée à `transform: scale()` qui change
+      radicalement la taille du calque PENDANT MÊME temps que `filter: blur()`
+      est actif (de 3.4x à ~1x, un flou appliqué à un texte qui rétrécit
+      fortement en même temps), c'est un scénario CONNU pour déclencher un
+      bug de rendu WebKit où le texte reste rastérisé à la résolution du
+      calque flou intermédiaire (son "bitmap" mis en cache ne se
+      re-rastérise jamais à pleine netteté une fois le flou retiré) - décrit
+      à plusieurs reprises dans la communauté WebKit pour des animations
+      combinant `filter: blur()` + `transform: scale()` sur un même calque,
+      spécifiquement sur Safari/WebKit (jamais sur Blink/Android, cohérent
+      avec le symptôme observé). Corrigé en retirant `filter` de CE
+      keyframe : l'effet "coup de tampon" (zoom qui rétrécit + léger rebond
+      + rotation) reste intégralement inchangé sur Android, qui n'affichait
+      jamais ce défaut - seul le fondu flou->net à l'entrée (un simple
+      agrément visuel, jamais nécessaire à la lisibilité) est retiré, ET le
+      drop-shadow statique n'est plus jamais écrasé ni perdu après
+      l'animation (bénéfice correctif, sur les deux plateformes). */
+@keyframes deathAnimStampSlam {
+	0%   { opacity: 0; transform: scale(3.4) translateY(-30px) rotate(-3deg); }
+	70%  { opacity: 1; transform: scale(0.94) translateY(4px) rotate(-0.5deg); }
+	85%  { transform: scale(1.05) translateY(-2px) rotate(-0.5deg); }
+	100% { opacity: 1; transform: scale(1) translateY(0) rotate(-0.5deg); }
+}
+@media (prefers-reduced-motion: reduce) { .death-anim-title-host.stamp-in { animation: none; opacity: 1; } }
+
+/* ============================================================
+   Animation "Renaissance !" (27/09/2026) - même mécanique que "Mort du
+   joueur" ci-dessus (dézoom rapide + "coup de tampon" du titre), enchaînée
+   automatiquement juste après elle sur le même événement (voir le
+   commentaire détaillé dans player-view.html) - bloc CSS néanmoins
+   totalement indépendant, jamais mélangé au précédent, pour rester
+   réutilisable séparément si un jour nécessaire. Cercle doré : position et
+   rayon mesurés précisément sur img/rebirth-background.webp (détection du
+   plus gros disque quasi blanc de l'image) plutôt qu'estimés à l'œil -
+   leçon retenue de la première version de "Mort du joueur" (origine du
+   zoom d'abord estimée à l'œil, corrigée après coup lors d'une relecture).
+   z-index au-dessus de .death-anim-overlay (3050) : les deux ne sont
+   jamais ACTIVES simultanément (strictement enchaînées), MAIS cet ordre
+   compte bel et bien (précision du 27/09/2026, relecture indépendante,
+   vérifiée dans le navigateur en inversant les z-index) : "Mort du
+   joueur" se referme avec un fondu de 0,25s alors que "Renaissance !"
+   s'ouvre instantanément - avec un z-index inférieur, la scène de mort
+   en train de s'effacer recouvrait visiblement le début du zoom sur le
+   cercle doré. Garder renaissance > mort (carré 3000 < mort 3050 <
+   renaissance 3060).
+   ============================================================ */
+.rebirth-anim-overlay {
+	/* position/largeur : voir le commentaire détaillé sur .death-anim-overlay
+	   plus haut dans ce fichier (correctif du 04/10/2026, iPad en paysage). */
+	position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 460px;
+	transform: translateX(-50%); z-index: 3060;
+	display: flex; align-items: center; justify-content: center;
+	opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+	overflow: hidden; background: #0a1f0f;
+	/* BUG TROUVÉ ET CORRIGÉ (04/10/2026, retour utilisateur avec capture
+	   d'écran de l'animation réelle comparée à la maquette fournie) : le
+	   correctif du même jour plafonnant cet overlay à 460px (voir le
+	   commentaire ci-dessus) a plafonné ZOOM ET SURFACE, mais
+	   .rebirth-anim-avatar-circle (ci-dessous) calcule toujours sa
+	   position/taille en `vw`/`vh` - des unités TOUJOURS relatives au
+	   VIEWPORT RÉEL de l'appareil, jamais à cette boîte plafonnée. Sur un
+	   écran plus large que 460px (iPad en paysage, 1194px mesuré), l'avatar
+	   se retrouvait calculé pour un cercle de ~541px (45,3% de 1194px) au
+	   lieu des ~211px attendus (45,3% de 460px) - un avatar 2,5× TROP GRAND,
+	   rogné par cet `overflow: hidden` sur ses bords gauche/droit (vérifié
+	   par mesure DOM exacte : bounding box de 540,9px de large pour une
+	   boîte de 211px attendue). Exactement ce que l'utilisateur a repéré en
+	   comparant à la maquette - l'avatar ne "ressemble pas" au modèle sur un
+	   écran large. Corrigé en établissant ICI un contexte de "container
+	   query" (`container-type: size`, même technique déjà utilisée dans ce
+	   fichier pour .geco-card-sm/.geco-card-lg) : .rebirth-anim-avatar-circle
+	   utilise désormais `cqw`/`cqh` (% de la largeur/hauteur de CETTE boîte,
+	   jamais du viewport) à la place de `vw`/`vh` - strictement équivalent
+	   sur un téléphone normal (où la largeur de cette boîte = la largeur du
+	   viewport, le plafond de 460px n'ayant alors aucun effet), mais
+	   désormais correct aussi sur un écran plus large. */
+	container-type: size;
+}
+.rebirth-anim-overlay.active { opacity: 1; pointer-events: auto; }
+
+.rebirth-anim-zoom {
+	position: absolute; inset: 0;
+	background-image: url("/img/rebirth-background.webp");
+	background-size: cover; background-position: center; background-repeat: no-repeat;
+	/* Centre du cercle doré vide dans l'image fournie (49,9% / 48,9%) : le
+	   dézoom part de là plutôt que du centre géométrique de l'écran. */
+	transform-origin: 50% 49%;
+	/* Même correctif de timing que .death-anim-zoom ci-dessus (27/09/2026) -
+	   voir REBIRTH_ANIM_DEZOOM_MS côté JS, à garder synchronisée. */
+	transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+	will-change: transform;
+}
+.rebirth-anim-zoom.zoomed-in { transform: scale(3.6); }
+.rebirth-anim-zoom.zoomed-out { transform: scale(1); }
+.rebirth-anim-zoom.shake-impact { animation: deathAnimShake 450ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@media (prefers-reduced-motion: reduce) {
+	.rebirth-anim-zoom { transition: none; }
+	.rebirth-anim-zoom.shake-impact { animation: none; }
+}
+
+/* Avatar RÉEL du joueur (voir buildProfileAvatarHtml, déjà utilisé par
+   l'écran Profil - jamais un avatar générique), positionné/dimensionné
+   pour venir se loger exactement dans le cercle doré une fois le dézoom
+   terminé. N'apparaît qu'une fois le dézoom achevé - jamais synchronisé
+   image par image avec le zoom du fond (bien plus simple et fiable qu'un
+   suivi de position en temps réel), même principe que le titre ci-dessous.
+   BUG TROUVÉ (27/09/2026, relecture indépendante) : un simple `width: 44%`
+   (fraction de la LARGEUR de l'écran) ne correspond au disque blanc réel
+   qu'une fois le fond affiché en mode "cover" limité par la largeur - sur
+   un écran de téléphone plus étroit/haut que l'image (cas fréquent, le
+   fond est alors mis à l'échelle par la HAUTEUR), le disque réel à
+   l'écran est PLUS GRAND que 44% de la largeur (mesuré : seulement
+   77-79% de la taille réelle du disque sur des résolutions de téléphone
+   courantes - un bandeau blanc visible autour de l'avatar). Corrigé en
+   prenant le plus grand des deux calculs possibles (comme le fait
+   `background-size: cover` lui-même) : `max(44vw, 24,56vh)` - légèrement
+   sous les valeurs exactes mesurées sur l'image (45,8% de largeur, 25,6%
+   de hauteur) pour rester bien À L'INTÉRIEUR de l'anneau doré, jamais
+   par-dessus, quel que soit le ratio de l'écran.
+   AJUSTEMENT (27/09/2026, retour utilisateur avec maquette à l'appui) :
+   "retirer l'ombre portée... en essayant de placer l'image au plus près
+   du cercle pour donner l'impression que l'image est à l'intérieur du
+   cadre" - la marge de sécurité ci-dessus (44/24,56 contre 45,8/25,6
+   mesurés, soit ~96% de la taille réelle du disque) laissait un bandeau
+   bleu ciel visible entre le cercle avatar et l'anneau doré, combiné à
+   l'ombre portée ci-dessous qui accentuait l'impression d'un disque
+   flottant AU-DESSUS du fond plutôt que serti DEDANS. Marge resserrée à
+   ~99% de la taille mesurée (45,3vw/25,3vh, contre 44vw/24,56vh avant) -
+   quasiment au ras de l'anneau tout en gardant un minimum de marge pour
+   ne jamais déborder par-dessus sur un écran extrême ; `aspect-ratio: 1/1`
+   plus `object-fit: cover` sur l'image (voir .avatar-img, inchangé)
+   garantissent qu'aucune valeur de largeur ne déforme jamais le ratio de
+   l'avatar, quel que soit l'écran. Ombre portée entièrement retirée (voir
+   box-shadow ci-dessous, supprimé).
+   BUG TROUVÉ (27/09/2026, relecture indépendante de l'ajustement
+   ci-dessus, mesuré au pixel près dans des captures Chromium headless) :
+   la POSITION `left: 49,9%; top: 48,9%` souffrait du même défaut que
+   l'ancien `width: 44%` - ce sont des fractions de l'ÉCRAN, alors que le
+   centre de l'anneau est à 49,9%/48,9% de l'IMAGE mise à l'échelle en
+   "cover". Dès que l'écran est plus large que l'image (ratio > 768/1376 =
+   0,558 : tablette, téléphone pliant déplié, écran carré, paysage...),
+   l'image déborde en HAUTEUR et le vrai centre de l'anneau remonte par
+   rapport à 48,9% de l'écran : mesuré 4,5px de décalage à 600x600, 7,9px
+   à 667x375 - avec la marge resserrée à ~99%, l'avatar mordait alors
+   visiblement sur le bas de l'anneau doré (-2,35px à 600x600, -5,6px à
+   667x375). Corrigé en calculant la position avec le même `max()` que la
+   largeur (reproduit `background-size: cover` + `background-position:
+   center`) : décalage du centre = (50% - 48,920%) x hauteur RENDUE de
+   l'image = max(1,934vw, 1,080vh) ; idem en largeur (49,943%, écart
+   minime). Valeurs mesurées par ajustement d'un cercle (moindres carrés,
+   72 directions) sur le bord intérieur de l'anneau dans
+   img/rebirth-background.webp : centre 383,56/673,14 px sur 768x1376,
+   rayon intérieur 177,3 px (soit 46,16% de largeur / 25,76% de hauteur
+   - un peu plus que les 45,8%/25,6% cités plus haut, qui correspondaient
+   à la direction la plus serrée). Strictement identique à l'ancien
+   comportement sur un téléphone en portrait classique (ratio < 0,558,
+   écart < 0,3px). */
+.rebirth-anim-avatar-circle {
+	position: absolute; transform: translate(-50%, -50%) scale(0.6);
+	/* BUG TROUVÉ ET CORRIGÉ (04/10/2026, voir le commentaire détaillé sur
+	   .rebirth-anim-overlay ci-dessus) : `vw`/`vh` remplacés par `cqw`/`cqh`
+	   (% de la largeur/hauteur de .rebirth-anim-overlay, qui porte
+	   désormais `container-type: size`) - mêmes valeurs mesurées
+	   ci-dessus, strictement inchangées, seule l'unité change. Plus besoin
+	   du repli `vh`→`dvh` ("barre d'adresse mobile qui se masque") : `cqh`
+	   suit déjà la hauteur RÉELLEMENT rendue de cette boîte (recalculée par
+	   le navigateur à chaque changement de layout, exactement comme le
+	   ferait `dvh` pour le viewport) - aucune ambiguïté statique/dynamique
+	   pour une unité de container query. */
+	left: calc(50% - max(0.057cqw, 0.032cqh));
+	top: calc(50% - max(1.934cqw, 1.080cqh));
+	width: max(45.3cqw, 25.3cqh);
+	aspect-ratio: 1 / 1; border-radius: 50%; overflow: hidden;
+	z-index: 1; opacity: 0; will-change: transform, opacity;
+}
+.rebirth-anim-avatar-circle .avatar-img,
+.rebirth-anim-avatar-circle span { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 3rem; background: #fff; }
+.rebirth-anim-avatar-circle.stamp-in { animation: rebirthAnimAvatarPop 380ms cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards; }
+@keyframes rebirthAnimAvatarPop {
+	0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+	70%  { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+	100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .rebirth-anim-avatar-circle.stamp-in { animation: none; opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
+.rebirth-anim-title-host {
+	/* Positionné en absolu (haut de l'écran, comme sur le modèle fourni -
+	   mesuré sur img/6.webp : le titre occupe environ 19-27% de la hauteur,
+	   le cercle doré est plus bas, vers 49%) plutôt qu'un centrage flex
+	   comme .death-anim-title-host : ici DEUX éléments (fond + cercle
+	   avatar) se partagent déjà l'écran, le titre a besoin de sa propre
+	   position fixe, indépendante du centrage automatique. left/right/margin
+	   pour le centrage horizontal (jamais `transform`, laissé entièrement
+	   libre pour l'animation du coup de tampon ci-dessous). */
+	position: absolute; left: 0; right: 0; top: 18%; margin: 0 auto;
+	z-index: 2; width: 82%; max-width: 420px;
+	opacity: 0; will-change: transform, opacity;
+	filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.4));
+}
+.rebirth-anim-title-host.stamp-in { animation: deathAnimStampSlam 380ms cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards; }
+@media (prefers-reduced-motion: reduce) { .rebirth-anim-title-host.stamp-in { animation: none; opacity: 1; } }
+
+/* Flash plein écran partagé par "Mort du joueur" ET "Renaissance !"
+   (27/09/2026, inspiré du fichier de référence "test1.html" fourni par
+   l'utilisateur pour rendre la séquence "plus dynamique") : un seul
+   élément réutilisé par les deux animations (jamais actives simultanément,
+   donc jamais de conflit) - rouge synchronisé avec l'impact de "Mort du
+   joueur" (voir playDeathImpactSound côté JS), blanc pour masquer
+   l'enchaînement vers "Renaissance !" (la scène "renaissance", déjà zoomée
+   sur le cercle doré, se met en place EN DESSOUS du flash pendant qu'il
+   est encore opaque, puis le flash s'estompe PENDANT que le dézoom
+   démarre - voir player-view.js). z-index au-dessus des deux overlays
+   (3050/3060) pour toujours les recouvrir, quelle que soit la scène en
+   cours. */
+.anim-flash-overlay {
+	/* position/largeur : voir le commentaire détaillé sur .death-anim-overlay
+	   plus haut dans ce fichier (correctif du 04/10/2026, iPad en paysage). */
+	position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 460px;
+	transform: translateX(-50%); z-index: 3070; pointer-events: none;
+	opacity: 0; transition: opacity 150ms ease-out;
+}
+.anim-flash-overlay.active { opacity: 1; }
+.anim-flash-overlay.flash-red { background: rgba(225, 29, 72, 0.55); }
+.anim-flash-overlay.flash-white { background: rgba(255, 255, 255, 0.92); }
+@media (prefers-reduced-motion: reduce) { .anim-flash-overlay { transition: none; } }
+
+/* ============================================================
+   Animations "Commencez !" (début de tour) et "Stop !" (fin de tour)
+   (10/10/2026) - remonté par l'utilisateur, images jointes au message
+   ("Debut.jpeg"/"Stop.jpeg", scène de marché en forêt - jour/clair pour le
+   début, nuit/froid avec bordure décorative pour la fin) : "comme pour le
+   texte du joueur qui est mort (et le même temps à peu près). Et avec une
+   animation sur le texte et l'image, comme une explosion !". Mécanique et
+   gabarit CSS directement calqués sur .death-anim-overlay/.rebirth-anim-
+   overlay ci-dessus (même plafond 460px/centrage, voir leur commentaire
+   détaillé pour le correctif iPad en paysage du 04/10/2026, même
+   tremblement d'impact deathAnimShake, même "coup de tampon" du titre
+   deathAnimStampSlam) - AUCUNE astuce nouvelle à redécouvrir.
+   Différence volontaire avec "Mort du joueur"/"Renaissance !" : ici, PAS de
+   .anim-flash-overlay partagé - ce flash n'est garanti sans conflit QUE
+   pour ses deux consommateurs d'origine, toujours strictement enchaînés sur
+   le même événement WebSocket "death" (voir le commentaire détaillé sur cet
+   élément ci-dessus, "jamais actifs en même temps"). "Commencez !"/"Stop !"
+   se déclenchent sur des événements totalement indépendants (WS "event"
+   TURN / nouveau WS "turn_ending") qui peuvent en toute rigueur arriver
+   alors qu'une animation de mort/renaissance/carré est encore en cours pour
+   tel ou tel joueur (files d'attente séparées, jamais synchronisées entre
+   elles - vérifié dans le code existant). Plutôt que de risquer la même
+   classe de bug déjà rencontrée et corrigée une fois pour 2 consommateurs,
+   l'effet "explosion" est ici cuit directement dans le keyframe du fond
+   (`turnAnimExplode`, scale+filter) : aucun élément DOM partagé, donc aucun
+   risque de collision d'état entre animations.
+   z-index au-dessus de TOUT le reste (carré 3000 < mort 3050 < renaissance
+   3060 < flash mort/renaissance 3070 < début de tour 3080 < fin de tour
+   3090) : "Commencez !"/"Stop !" rythment la partie ENTIÈRE (tous les
+   joueurs à la fois), un cran au-dessus des animations propres à un seul
+   joueur qui pourraient encore jouer au même instant - jamais masquées par
+   elles. Fin de tour au-dessus de début de tour par cohérence avec mort >
+   renaissance ci-dessus (le plus "tardif" dans le déroulé d'un tour gagne).
+   ============================================================ */
+.turnstart-anim-overlay, .turnend-anim-overlay {
+	/* position/largeur : voir le commentaire détaillé sur .death-anim-overlay
+	   plus haut dans ce fichier (correctif du 04/10/2026, iPad en paysage). */
+	position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 460px;
+	transform: translateX(-50%);
+	display: flex; align-items: center; justify-content: center;
+	opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+	overflow: hidden;
+}
+.turnstart-anim-overlay { z-index: 3080; background: #0c1b2e; }
+.turnend-anim-overlay { z-index: 3090; background: #05070d; }
+.turnstart-anim-overlay.active, .turnend-anim-overlay.active { opacity: 1; pointer-events: auto; }
+
+.turnstart-anim-zoom, .turnend-anim-zoom {
+	position: absolute; inset: 0;
+	background-size: cover; background-position: center; background-repeat: no-repeat;
+	transform-origin: 50% 50%;
+	/* Courbe "back ease-out" (dépasse 1 puis se stabilise) plutôt que le
+	   simple dézoom de .death-anim-zoom/.rebirth-anim-zoom : donne l'effet de
+	   "jaillissement"/explosion demandé, au lieu d'un dézoom régulier depuis
+	   un point de l'image. Même durée (0.55s) que ces deux animations, pour
+	   un rythme cohérent sur l'ensemble de l'écran joueur - voir
+	   TURNSTART_ANIM_EXPLODE_MS/TURNEND_ANIM_EXPLODE_MS côté JS, à garder
+	   synchronisées. */
+	transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.55s ease-out;
+	will-change: transform;
+}
+.turnstart-anim-zoom { background-image: url("/img/turnstart-background.jpg"); }
+.turnend-anim-zoom { background-image: url("/img/turnend-background.jpg"); }
+/* État de départ : image réduite à un point lumineux ("sur-exposée", comme
+   un flash qui démarre), état d'arrivée : taille normale, couleurs
+   normales - la transition CSS ci-dessus fait tout le travail de
+   "l'explosion" entre les deux, sans élément DOM supplémentaire (voir le
+   commentaire détaillé plus haut sur ce choix). */
+.turnstart-anim-zoom.collapsed, .turnend-anim-zoom.collapsed {
+	transform: scale(0.05); filter: brightness(4.5) contrast(0.7) saturate(0);
+}
+.turnstart-anim-zoom.exploded, .turnend-anim-zoom.exploded {
+	transform: scale(1); filter: brightness(1) contrast(1) saturate(1);
+}
+.turnstart-anim-zoom.shake-impact, .turnend-anim-zoom.shake-impact {
+	animation: deathAnimShake 450ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+@media (prefers-reduced-motion: reduce) {
+	.turnstart-anim-zoom, .turnend-anim-zoom { transition: none; }
+	.turnstart-anim-zoom.shake-impact, .turnend-anim-zoom.shake-impact { animation: none; }
+}
+
+/* Titre ("Commencez !"/"Stop !", voir js/vendor/cartoon-text.js - jamais un
+   texte codé en dur, pour rester multilingue) positionné EN HAUT de l'écran
+   (demande explicite de l'utilisateur, "en haut, comme pour le texte du
+   joueur qui est mort") - reprend le positionnement absolu de
+   .rebirth-anim-title-host (top: 18%) plutôt que le centrage flex de
+   .death-anim-title-host : ici le fond occupe tout l'écran sans élément
+   secondaire à partager avec le titre, un ancrage haut fixe reste donc le
+   plus proche de la maquette fournie (scène visible en dessous du texte). */
+.turnstart-anim-title-host, .turnend-anim-title-host {
+	position: absolute; left: 0; right: 0; top: 10%; margin: 0 auto;
+	z-index: 2; width: 86%; max-width: 420px;
+	opacity: 0; will-change: transform, opacity;
+	filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.5));
+}
+.turnstart-anim-title-host.stamp-in, .turnend-anim-title-host.stamp-in {
+	animation: deathAnimStampSlam 380ms cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+	.turnstart-anim-title-host.stamp-in, .turnend-anim-title-host.stamp-in { animation: none; opacity: 1; }
+}
+
+/* ============================================================
+   Animation "Prison !" (11/10/2026) - dette+smartphone UNIQUEMENT, remonté
+   par l'utilisateur (image jointe "13.jpg", illustration d'un prisonnier
+   derrière des barreaux) : "Appuie toi sur l'animation de la mort mais
+   remplace l'illustration par celle ci-jointe et le texte éditable en html
+   par 'Prison !'. Fait un dézoome rapide de la fenêtre et qui montre toute
+   l'image en reculant rapidement (effet de dezoome)." - gabarit CSS
+   directement calqué sur .death-anim-overlay ci-dessus (MÊME effet de
+   dézoom depuis un plan serré jusqu'à la scène complète, contrairement à
+   l'effet "explosion" de "Commencez !"/"Stop !" plus haut, volontairement
+   différent et donc non réutilisé ici), MÊME plafond 460px/centrage pour le
+   correctif iPad en paysage du 04/10/2026 ("il faut que sur iPad, on gère
+   comme pour l'animation mort/renaissance" - réponse explicite de
+   l'utilisateur à ce sujet).
+
+   DIFFÉRENCE VOLONTAIRE avec "Mort du joueur" : cette animation NE SE
+   REFERME JAMAIS automatiquement après son entrée (pas de pendant équivalent
+   à .death-anim-overlay avec un simple fondu de sortie après
+   DEATH_ANIM_TOTAL_DISPLAY_MS) - une fois l'entrée jouée, l'overlay RESTE
+   actif (pointer-events: auto, écran figé) pendant tout le tour suivant,
+   bloquant le joueur ("l'image se fige sur l'écran du joueur pendant tout
+   le tour suivant, lui empêchant de jouer"). Voir playPrisonAnimation/
+   syncPrisonOverlay dans player-view.js pour la mécanique d'ouverture ET de
+   fermeture (fermeture explicite uniquement, sur l'événement "turn_ending"
+   ou sur la détection que Player.prisonUntilTurn ne correspond plus au tour
+   en cours - jamais un simple minuteur fixe comme les autres animations de
+   cet écran).
+
+   z-index 3100, AU-DESSUS DE TOUT LE RESTE (carré 3000 < mort 3050 <
+   renaissance 3060 < flash mort/renaissance 3070 < début de tour 3080 < fin
+   de tour 3090 < prison 3100) : contrairement aux autres animations, celle-
+   ci doit rester visible PAR-DESSUS "Commencez !" si le nouveau tour (celui
+   pour lequel le joueur est en prison) vient tout juste de démarrer pendant
+   qu'elle est déjà affichée - le blocage prime toujours sur toute autre
+   animation de cet écran, jamais l'inverse.
+   ============================================================ */
+.prison-anim-overlay {
+	/* position/largeur : voir le commentaire détaillé sur .death-anim-overlay
+	   plus haut dans ce fichier (correctif du 04/10/2026, iPad en paysage). */
+	position: fixed; top: 0; bottom: 0; left: 50%; width: 100%; max-width: 460px;
+	transform: translateX(-50%); z-index: 3100;
+	display: flex; align-items: center; justify-content: center;
+	opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+	overflow: hidden; background: #0a0a0c;
+}
+.prison-anim-overlay.active { opacity: 1; pointer-events: auto; }
+
+.prison-anim-zoom {
+	position: absolute; inset: 0;
+	background-image: url("/img/prison-background.jpg");
+	background-size: cover; background-position: center; background-repeat: no-repeat;
+	transform-origin: 50% 50%;
+	/* Même timing/courbe que .death-anim-zoom ci-dessus (0.55s,
+	   cubic-bezier(0.16,1,0.3,1)) - voir player-view.js, PRISON_ANIM_DEZOOM_MS,
+	   à garder synchronisée. */
+	transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+	will-change: transform;
+}
+.prison-anim-zoom.zoomed-in { transform: scale(3.6); }
+.prison-anim-zoom.zoomed-out { transform: scale(1); }
+.prison-anim-zoom.shake-impact { animation: deathAnimShake 450ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@media (prefers-reduced-motion: reduce) {
+	.prison-anim-zoom { transition: none; }
+	.prison-anim-zoom.shake-impact { animation: none; }
+}
+
+.prison-anim-title-host {
+	position: relative; z-index: 1; width: 82%; max-width: 420px;
+	opacity: 0; will-change: transform, opacity;
+	filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55));
+}
+.prison-anim-title-host.stamp-in { animation: deathAnimStampSlam 380ms cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards; }
+@media (prefers-reduced-motion: reduce) { .prison-anim-title-host.stamp-in { animation: none; opacity: 1; } }
+
+/* ============================================================
+   Infobulles temporaires (02/09/2026) - remonté par l'utilisateur : "solde
+   insuffisant" pendant un achat, "fin du tour" à l'expiration du minuteur.
+   Voir showToast() dans player-view.js.
+   ============================================================ */
+.toast-container {
+	position: fixed; left: 0; right: 0; bottom: 90px; z-index: 4000;
+	display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+	pointer-events: none; padding: 0 1rem;
+}
+.toast {
+	background: var(--ink); color: #fff; font-size: 0.88rem; font-weight: 600;
+	padding: 0.75rem 1.2rem; border-radius: 999px; box-shadow: 0 6px 20px rgba(0,0,0,0.25);
+	max-width: 320px; text-align: center;
+	animation: toastIn 0.25s ease-out both;
+}
+.toast.toast-hide { animation: toastOut 0.25s ease-in both; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes toastOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } .toast.toast-hide { animation: none; } }
+
+/* Remonté par l'utilisateur (09/09/2026) : "toujours avoir des logs... sur
+   les applications smartphone" - badge discret, invisible tant qu'aucune
+   anomalie n'a été capturée (voir player-view.js, updateDebugBadge). */
+.debug-log-badge {
+	position: fixed; bottom: 14px; right: 14px; z-index: 500;
+	width: 40px; height: 40px; border-radius: 50%; border: none;
+	background: #dc2626; color: #fff; font-size: 1.1rem;
+	box-shadow: 0 2px 8px rgba(0,0,0,0.25); cursor: pointer;
+	display: flex; align-items: center; justify-content: center;
+}
+.debug-log-panel {
+	position: fixed; inset: 0; z-index: 501; background: rgba(0,0,0,0.6);
+	display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+}
+.debug-log-panel.hidden, .debug-log-badge.hidden { display: none; }
+.debug-log-panel-header {
+	display: flex; align-items: center; gap: 0.6rem; padding: 0.8rem 1rem;
+	background: var(--mist); font-weight: 600; border-top-left-radius: 14px; border-top-right-radius: 14px;
+	width: 100%; max-width: 480px;
+}
+.debug-log-panel-header span { flex: 1; }
+.debug-log-panel-header button {
+	border: 1.5px solid var(--border); background: #fff; border-radius: 8px;
+	padding: 0.3rem 0.7rem; font-size: 0.8rem; cursor: pointer;
+}
+.debug-log-panel > div:not(.debug-log-panel-header),
+#debugLogContent {
+	background: #111; color: #d1fae5; font-family: monospace; font-size: 0.72rem;
+	padding: 0.8rem 1rem; margin: 0; max-height: 60vh; overflow-y: auto;
+	white-space: pre-wrap; word-break: break-word; width: 100%; max-width: 480px;
+	border-bottom-left-radius: 14px; border-bottom-right-radius: 14px;
+}

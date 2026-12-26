@@ -33,6 +33,20 @@ public class AppSettings
 	// par défaut : ne change rien pour les installations existantes tant que
 	// l'animateur ne l'active pas explicitement.
 	private boolean mProtectionEnabled;
+	// Étape 3 : bascule "classique" (cartes/jetons physiques, comportement
+	// historique inchangé) / "smartphone" (chaque joueur avec son téléphone) -
+	// choix exclusif par bouton radio (écran Paramètres), pas une case à
+	// cocher indépendante. Voir GecoServer pour la validation des valeurs
+	// acceptées. "smartphone" par défaut depuis le 18/09/2026 (remonté par
+	// l'utilisateur, PDF "Ajustements... smartphone et classique" : "passer la
+	// case à cocher sur 'Smartphone' par défaut au lieu de 'Classique' par
+	// défaut") - ne change rien pour les installations existantes : ce champ
+	// n'est utilisé que tant qu'aucune valeur n'a encore été enregistrée dans
+	// le fichier de réglages (voir load() ci-dessous), jamais pour écraser un
+	// choix déjà fait par l'animateur.
+	public static final String GAME_MODE_CLASSIC = "classique"; //$NON-NLS-1$
+	public static final String GAME_MODE_SMARTPHONE = "smartphone"; //$NON-NLS-1$
+	private String mGameMode = GAME_MODE_SMARTPHONE;
 
 	public AppSettings(final Path pFile)
 	{
@@ -54,6 +68,8 @@ public class AppSettings
 			if (data.updateCheckUrl != null)
 				mUpdateCheckUrl = data.updateCheckUrl;
 			mProtectionEnabled = data.protectionEnabled;
+			if ((data.gameMode != null) && (GAME_MODE_CLASSIC.equals(data.gameMode) || GAME_MODE_SMARTPHONE.equals(data.gameMode)))
+				mGameMode = data.gameMode;
 		}
 		catch (final IOException e)
 		{
@@ -74,6 +90,7 @@ public class AppSettings
 			data.soundVolume = mSoundVolume;
 			data.updateCheckUrl = mUpdateCheckUrl;
 			data.protectionEnabled = mProtectionEnabled;
+			data.gameMode = mGameMode;
 			new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(mFile.toFile(), data);
 		}
 		catch (final IOException e)
@@ -143,6 +160,19 @@ public class AppSettings
 		save();
 	}
 
+	public String getGameMode()
+	{
+		return mGameMode;
+	}
+
+	/** Ignore silencieusement toute valeur autre que "classique"/"smartphone" (garde-fou identique à {@link #load()}). */
+	public void setGameMode(final String pGameMode)
+	{
+		if (GAME_MODE_CLASSIC.equals(pGameMode) || GAME_MODE_SMARTPHONE.equals(pGameMode))
+			mGameMode = pGameMode;
+		save();
+	}
+
 	// Simple structure de (dé)sérialisation JSON - volontairement minimale.
 	private static class Data
 	{
@@ -151,5 +181,6 @@ public class AppSettings
 		public int soundVolume = 100;
 		public String updateCheckUrl;
 		public boolean protectionEnabled;
+		public String gameMode;
 	}
 }

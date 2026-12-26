@@ -13,69 +13,688 @@
 		GecoServer route GET /api/games/{id}/players/by-token/{token}) - jamais le PIN
 		de l'animateur, un accès volontairement plus restreint.
 
-		Volontairement minimal : une vraie interface joueur (proposer un échange,
-		voir l'historique, etc.) est le sujet de l'étape 3 - cette page se contente
-		de montrer que le jeton fonctionne et donne un premier aperçu utile dès
-		maintenant, sans anticiper des écrans qui restent à concevoir.
-	-->
-	<div class="join-shell">
-		<header class="join-header">
-			<div class="join-logo">Ğ</div>
-			<h1>GÉCONOMICUS</h1>
-			<p id="subtitle">Votre partie</p>
-		</header>
+		Étape 3 : cette page est devenue le "hub" du joueur - en plus de la
+		consultation, elle porte maintenant le flux d'achat/vente par QR code
+		(voir §5.1 du cahier des charges, décisions prises avec l'utilisateur le
+		27/08/2026 : QR autonome - tout dedans, pas d'aller-retour serveur pour le
+		générer - et scan par caméra). Toute la logique est dans player-view.js.
 
-		<div id="viewError" class="join-card hidden">
-			<p>⚠️ Lien invalide ou expiré. Redemandez un lien à jour à l'animateur.</p>
+		Refonte du 30/08/2026 (mockup de référence, remonté par l'utilisateur :
+		"les cartes de jeu doivent être immédiatement visibles et mises en
+
+	Refonte du 30/08/2026 (v2) : structure/CSS/HTML repris quasi verbatim
+	d'une référence fournie par l'utilisateur (Mon profil / Tableau de bord /
+	Mes cartes grille+liste), avec sa barre de navigation basse à bouton
+	central "scanner" en relief - remplace la première tentative de refonte
+	(dash-*), jugée encore trop éloignée. Voir js/player-view.js pour les
+	icônes SVG locales (pas de CDN, principe déjà établi ailleurs dans ce
+	projet) et le câblage de renderDashboard()/renderProfile()/renderMyCards().
+-->
+<div id="viewError" class="join-card hidden" style="margin:2rem auto;max-width:400px;">
+	<p data-i18n="playerView.error_invalid_link">⚠️ Lien invalide ou expiré. Redemandez un lien à jour à l'animateur.</p>
+</div>
+
+<div class="mobile-container hidden" id="mobileContainer">
+	<!-- En-tête dynamique : titre + bouton retour selon l'écran actif (voir
+	     updateAppHeader() dans player-view.js) - masqué (juste le titre) sur
+	     les 4 onglets principaux, un vrai bouton retour ailleurs (vente/achat,
+	     historique...). -->
+	<header class="app-header">
+		<button type="button" class="icon-btn hidden" id="appHeaderBack" aria-label="Retour"></button>
+		<h1 class="page-title" id="appHeaderTitle">—</h1>
+		<span style="width:22px;"></span>
+	</header>
+
+	<!-- Conteneur de tous les écrans qui basculent (show/hide, voir
+	     showScreen() dans player-view.js) - la barre de nav basse reste,
+	     elle, TOUJOURS visible (voir plus bas, hors de ce conteneur). -->
+	<div id="screensContainer">
+
+	<!-- ===== Onglet "Accueil" : Tableau de bord ===== -->
+	<!-- Remonté par l'utilisateur (24/10/2026, PDF "Retours - 20261024", page 1) :
+	     refonte de l'écran d'accueil - ligne avatar+nom en haut, bouton "Demander
+	     un crédit" déplacé juste sous la carte Solde (dette uniquement), classement
+	     en dernier. Appliqué de façon cohérente aux trois systèmes smartphone pour
+	     l'avatar+nom et le classement scrollable (voir CSS), le bloc crédits restant
+	     réservé à la dette (hasStartingAllocation + moneySystem===1, voir isDebtGame()
+	     dans player-view.js). -->
+	<!-- BUG TROUVÉ ET CORRIGÉ (25/10/2026, en vérifiant la demande "le portrait
+	     avatar doit être le PNG" du 25/10/2026 ci-dessus par une vraie inscription
+	     joueur bout en bout) : contrairement aux 12 autres écrans de SCREENS
+	     (js/player-view.js), #viewContent n'avait JAMAIS la classe "hidden" dans
+	     le HTML au chargement initial. refreshPlayer() ne bascule sur le hub
+	     ("showScreen(\"viewContent\")", qui seul appelle updateAppHeader() et pose
+	     le titre "Accueil") QUE si TOUS les écrans de SCREENS sont "hidden" au
+	     moment de l'appel (pour ne pas interrompre un écran de vente/achat en
+	     cours lors d'un rafraîchissement périodique) - avec #viewContent déjà
+	     visible par défaut, cette condition était FAUSSE dès le tout premier
+	     appel, donc showScreen()/updateAppHeader() n'étaient JAMAIS exécutés au
+	     premier chargement : le titre d'en-tête restait bloqué sur le "—" statique
+	     de ce fichier EN PERMANENCE, jusqu'à ce que le joueur navigue manuellement
+	     vers un autre onglet puis revienne (seul chemin qui appelle réellement
+	     showScreen). Reproduit par une vraie inscription Playwright bout en bout
+	     (join.html -> démarrage de la partie -> navigation directe vers
+	     player-view.html?gameId=...&token=..., exactement le chemin réel d'un
+	     joueur qui scanne son QR ou rouvre son lien) : le solde/l'avatar/le
+	     classement s'affichaient bien (renderDashboard() tourne indépendamment de
+	     showScreen), mais le titre restait "—" au lieu de "Accueil" - contrairement
+	     à ce qu'affirmait le rapport de l'implémentation du PDF "Retours -
+	     20261024" page 1 ("titre déjà correct, pas un bug actuel"), jamais vérifié
+	     par un vrai chargement de page à l'époque. Corrigé en ajoutant "hidden" ici,
+	     cohérent avec les 12 autres écrans de SCREENS - le tout premier
+	     refreshPlayer() bascule désormais normalement dessus comme n'importe quel
+	     autre écran. -->
+	<div id="viewContent" class="main-content hidden">
+		<div class="home-identity-row" id="homeIdentityRow">
+			<div class="home-identity-avatar" id="homeIdentityAvatar"><span aria-hidden="true">🧑</span></div>
+			<span class="home-identity-name" id="homeIdentityName">—</span>
 		</div>
 
-		<div id="viewContent" class="join-card hidden">
-			<h2 id="playerName">—</h2>
-			<p id="playerStatus" style="color:var(--text-dim);font-size:0.9rem;"></p>
-			<div id="playerDetails"></div>
-			<p style="font-size:0.78rem;color:var(--text-dim);margin-top:1.5rem;">
-				Cette page se rafraîchit automatiquement. Gardez ce lien pour toute la partie.
-			</p>
-		</div>
+		<section class="card balance-card" id="balanceCard">
+			<div>
+				<span class="card-subtitle" id="balanceCardSubtitle" data-i18n="trade.balance_label">Solde</span>
+				<div class="balance-amount"><span id="balanceCardValue">0</span></div>
+				<span class="balance-unit" id="balanceUnitLabel" data-i18n="playerView.stat_unit_coins">jetons</span>
+				<!-- Équivalent en unités monétaires (remonté par l'utilisateur,
+				     13/09/2026 : "limiter le risque de confusion chez les joueurs
+				     entre les jetons et les unités monétaires") - même classe CSS
+				     que la ligne "jetons" juste au-dessus (même police/couleur/
+				     taille/style), forcée sur sa propre ligne (voir
+				     renderDashboard() dans player-view.js). Correctif du même jour
+				     (PDF "Retours_-_20260913_2.pdf") : en monnaie LIBRE, "ne plus
+				     afficher les jetons, afficher les unités monétaires à la
+				     place" - cette ligne secondaire est donc désormais masquée en
+				     libre (le nombre ET le libellé ci-dessus deviennent
+				     directement l'équivalent monétaire), et ne reste utilisée que
+				     pour la monnaie DETTE (ligne complémentaire au nombre de
+				     jetons, jamais remis en cause pour ce système). -->
+				<span class="balance-unit" id="balanceMonetaryEquiv" style="display:block;"></span>
+				<!-- Décomposition en jetons physiques (31/08/2026) - voir
+				     renderDashboard()/computeTokenBreakdown() dans player-view.js. -->
+				<div class="token-breakdown" id="balanceCardBreakdown"></div>
+				<!-- Sous-lignes "crédits en cours"/"reste à rembourser" (24/10/2026,
+				     PDF "Retours - 20261024", page 1) - dette+smartphone uniquement,
+				     voir renderDashboard() dans player-view.js. -->
+				<div class="balance-credit-sublines hidden" id="balanceCreditSublines">
+					<div class="balance-credit-subline" id="balanceCreditCountLine"></div>
+					<div class="balance-credit-subline" id="balanceCreditRemainingLine"></div>
+				</div>
+			</div>
+			<div class="coin-icon-wrapper" aria-hidden="true">🪙</div>
+		</section>
+
+		<!-- Étape 3, monnaie dette uniquement (voir isDebtGame()) : demande de
+		     crédit auprès de l'animateur/la banque. Déplacé juste sous la carte
+		     Solde (24/10/2026, PDF "Retours - 20261024", page 1 : "déplacer le
+		     bouton 'Demander un crédit' vers le haut, juste sous la carte
+		     Solde"). -->
+		<button type="button" id="btnOpenCreditRequest" class="btn-secondary btn-block hidden" data-i18n="playerView.credit_request_btn">🏦 Demander un crédit</button>
+
+		<!-- Évolution du solde sur CE tour (voir renderDashboard) - masquée
+		     tant qu'aucune transaction n'a encore eu lieu ce tour. -->
+		<section class="card evolution-card hidden" id="evolutionCard">
+			<div>
+				<span class="card-subtitle" data-i18n="playerView.evolution_label">Évolution</span>
+				<div class="evolution-amount" id="evolutionAmount">+0</div>
+				<span class="evolution-period" data-i18n="playerView.evolution_period">ce tour</span>
+			</div>
+			<div class="chart-container">
+				<svg viewBox="0 0 120 60" class="sparkline-chart" id="evolutionSparkline" aria-hidden="true"></svg>
+			</div>
+		</section>
+
+		<!-- Dernière transaction (achat ou vente) - masquée si aucun échange
+		     n'a encore eu lieu. -->
+		<section class="card activity-card hidden" id="activityCard">
+			<span class="card-subtitle" data-i18n="playerView.last_activity_label">Dernière activité</span>
+			<div class="activity-body">
+				<p class="activity-text" id="activityText"></p>
+				<div class="activity-icon-badge" id="activityIconBadge"></div>
+			</div>
+			<div class="activity-footer"><span class="activity-time" id="activityTime"></span></div>
+		</section>
+
+		<div id="playerDetails"></div>
+
+		<!-- Classement (aperçu, voir GameService.computeLeaderboard) - masqué
+		     s'il n'y a pas encore de joueurs actifs. Déplacé en dernier
+		     (24/10/2026, même PDF, mockup page 1). -->
+		<section class="card leaderboard-card hidden" id="dashLeaderboardCard">
+			<h2 class="card-subtitle mb-12" data-i18n="playerView.nav_leaderboard">Classement de la partie</h2>
+			<ul class="leaderboard-list" id="dashLeaderboardList"></ul>
+		</section>
+
+		<p style="font-size:0.72rem;color:var(--text-muted);margin-top:0.4rem;text-align:center;" data-i18n="playerView.footnote">
+			Cette page se rafraîchit automatiquement. Gardez ce lien pour toute la partie.
+		</p>
 	</div>
 
-	<script>
-		// Remonté par un utilisateur : page volontairement autonome (pas de
-		// dépendance à app.js/i18n.js, qui supposent une session animateur) - un
-		// simple fetch, pas besoin de plus pour cette consultation minimale.
-		const params = new URLSearchParams(window.location.search);
-		const gameId = params.get("gameId");
-		const token = params.get("token");
+	<!-- ===== Onglet "Profil" ===== -->
+	<div id="profileScreen" class="main-content hidden">
+		<div class="profile-section">
+			<div class="avatar-wrapper" id="profileAvatarWrapper"><span aria-hidden="true">🧑</span></div>
+			<div class="user-name-container">
+				<span class="user-name" id="profileName">—</span>
+			</div>
+			<span style="color:var(--text-muted);font-size:0.85rem;" id="profileStatus"></span>
+		</div>
+		<div class="stats-section">
+			<div class="section-title" data-i18n="playerView.my_stats_title">Mes statistiques</div>
+			<div class="stats-grid">
+				<div class="stat-card">
+					<div class="stat-header"><span class="stat-icon" aria-hidden="true">🪙</span><span class="stat-value" id="statCoins">0</span></div>
+					<span class="stat-label" id="statCoinsUnitLabel" data-i18n="playerView.stat_unit_coins">jetons</span>
+					<!-- Remonté par l'utilisateur (13/09/2026) : clarification "soit XXX
+					     unités monétaires" à côté du nombre de jetons - voir
+					     renderProfile() dans player-view.js. Correctif du même jour
+					     (PDF "Retours_-_20260913_2.pdf") : en monnaie LIBRE, cette
+					     ligne complémentaire est masquée - le nombre ET le libellé
+					     ci-dessus deviennent directement l'équivalent monétaire (voir
+					     balanceMonetaryEquiv plus haut pour le même raisonnement). -->
+					<span class="stat-label" id="statCoinsMonetaryEquiv"></span>
+					<div class="token-breakdown" id="statCoinsBreakdown" style="margin-top:0.3rem;"></div>
+				</div>
+				<div class="stat-card">
+					<div class="stat-header"><span class="stat-icon" aria-hidden="true">🃏</span><span class="stat-value" id="statCards">0</span></div>
+					<span class="stat-label" data-i18n="playerView.stat_cards_short">cartes</span>
+				</div>
+				<div class="stat-card">
+					<div class="stat-header"><span class="stat-icon" aria-hidden="true">🛒</span><span class="stat-value" id="statBuys">0</span></div>
+					<span class="stat-label" data-i18n="playerView.stat_buys">achats</span>
+				</div>
+				<div class="stat-card">
+					<div class="stat-header"><span class="stat-icon" aria-hidden="true">💰</span><span class="stat-value" id="statSells">0</span></div>
+					<span class="stat-label" data-i18n="playerView.stat_sells">ventes</span>
+				</div>
+			</div>
+		</div>
+		<button type="button" id="btnOpenHistoryFromProfile" class="btn-secondary btn-block" data-i18n="playerView.nav_history">Historique</button>
+	</div>
 
-		async function refresh() {
-			if (!gameId || !token) {
-				document.getElementById("viewError").classList.remove("hidden");
-				return;
-			}
-			try {
-				const res = await fetch(`/api/games/${gameId}/players/by-token/${token}`);
-				if (!res.ok) throw new Error("not found");
-				const player = await res.json();
-				document.getElementById("viewContent").classList.remove("hidden");
-				document.getElementById("playerName").textContent = player.name;
-				document.getElementById("playerStatus").textContent = player.active
-					? "En jeu" : "En attente / hors jeu";
-				const details = document.getElementById("playerDetails");
-				// PlayerDto contient toujours les deux jeux de champs (dette/libre et
-				// troc) quel que soit le système - on affiche juste ceux qui sont
-				// significatifs, sans essayer de deviner le système de la partie.
-				let detailsHtml = "";
-				if (player.goodsCount > 0) detailsHtml += `<p><strong>${player.goodsCount}</strong> biens</p>`;
-				if ((player.curDebt > 0) || (player.curInterest > 0))
-					detailsHtml += `<p>Crédit en cours : <strong>${player.curDebt}</strong> (intérêts : ${player.curInterest})</p>`;
-				details.innerHTML = detailsHtml;
-			} catch (err) {
-				document.getElementById("viewError").classList.remove("hidden");
-				document.getElementById("viewContent").classList.add("hidden");
-			}
-		}
-		refresh();
-		setInterval(refresh, 5000);
-	</script>
+	<!-- ===== Onglet "Cartes" : grille par catégorie + vue liste triable =====
+	     Voir renderMyCards() dans player-view.js - bascule entre les deux vues
+	     (myCardsViewMode) et le critère de tri en liste (myCardsSortMode). -->
+	<div id="myCardsScreen" class="hidden">
+		<!-- Remonté par l'utilisateur (24/10/2026, PDF "Retours - 20261024",
+		     page 2) : "sur l'écran 'Mes cartes', ajoute la même info (solde,
+		     nombre de crédits en cours, montant restant à rembourser) qui est
+		     déjà sur l'écran d'accueil" - même bloc, même style, dette+
+		     smartphone uniquement (voir renderMyCards() dans player-view.js). -->
+		<div class="card balance-card my-cards-credit-summary hidden" id="myCardsCreditSummary">
+			<div>
+				<span class="card-subtitle" data-i18n="trade.balance_label">Solde</span>
+				<div class="balance-amount"><span id="myCardsCreditBalanceValue">0</span></div>
+				<span class="balance-unit" id="myCardsCreditUnitLabel" data-i18n="playerView.stat_unit_monetary">unités monétaires</span>
+				<div class="balance-credit-sublines" id="myCardsCreditSublines">
+					<div class="balance-credit-subline" id="myCardsCreditCountLine"></div>
+					<div class="balance-credit-subline" id="myCardsCreditRemainingLine"></div>
+				</div>
+			</div>
+			<div class="coin-icon-wrapper" aria-hidden="true">🪙</div>
+		</div>
+		<!-- Étape 3 : vendre une carte se fait désormais exclusivement en
+		     cliquant dessus (voir openCardModal -> retournement -> QR) - le
+		     bouton "Vendre une carte" a été retiré (remonté par l'utilisateur,
+		     31/08/2026) : redondant maintenant que le clic sur la carte suffit. -->
+		<div class="cards-filter-bar" id="myCardsFilterBar">
+			<div class="view-toggle">
+				<span class="filter-label" data-i18n="playerView.cards_view_label">Vue</span>
+				<div class="toggle-buttons">
+					<button type="button" class="toggle-btn" id="btnCardsViewGrid" aria-label="Vue grille"></button>
+					<button type="button" class="toggle-btn" id="btnCardsViewList" aria-label="Vue liste"></button>
+				</div>
+			</div>
+			<div class="sort-selector">
+				<span class="filter-label" data-i18n="trade.btn_back">Trier</span>
+				<div class="select-wrapper">
+					<select class="custom-select" id="myCardsSortSelect">
+						<option value="value" data-i18n="playerView.sort_by_value">Par valeur</option>
+						<option value="category" data-i18n="playerView.sort_by_category">Par catégorie</option>
+						<option value="quantity" data-i18n="playerView.sort_by_quantity">Par quantité</option>
+					</select>
+					<span class="select-icon" id="myCardsSortIcon"></span>
+				</div>
+			</div>
+		</div>
+		<div class="main-content" style="padding-top:0;" id="myCardsBody"></div>
+	</div>
+
+	<!-- ===== Modal carte agrandie + retournement 3D (30/08/2026) =====
+	     Remonté par l'utilisateur, code/CSS fournis en référence exacte -
+	     repris quasi verbatim (voir player.css) et intégré aux VRAIES
+	     données de transaction (voir openCardModal/generateCardModalQr dans
+	     player-view.js) : le QR affiché au dos est celui d'une vraie offre
+	     TradeOfferService, pas un QR de démonstration externe. -->
+	<div class="card-modal-overlay" id="cardModalOverlay">
+		<!-- Enveloppe positionnée AUTOUR de la carte (voir .modal-card-wrap) -
+		     remonté par l'utilisateur (31/08/2026) : la croix de fermeture,
+		     ancrée au coin de l'ÉCRAN jusqu'ici, se retrouvait cachée derrière
+		     le sélecteur de langue (élément flottant global). Ancrée au coin
+		     de LA CARTE désormais, juste au-dessus. -->
+		<div class="modal-card-wrap">
+			<button type="button" class="modal-close-btn" id="cardModalCloseBtn" aria-label="Fermer"></button>
+			<div class="flip-card" id="cardModalFlip">
+				<div class="flip-card-inner">
+					<!-- Recto : simplifié le 31/08/2026 (remonté par l'utilisateur -
+					     "le fond jaune de la carte doit occuper tout l'espace", "cet
+					     angle moche") : n'imbrique plus le composant carte complet
+					     (.geco-card, avec son propre fond_carte_xxx.png et ses coins
+					     arrondis) À L'INTÉRIEUR du cadre déjà coloré de la modal - les
+					     DEUX fonds se juxtaposaient, créant des coins visibles et des
+					     zones non couvertes. Seule l'illustration (transparente) flotte
+					     désormais directement sur le fond de la modal elle-même.
+					     Étiquettes niveau/valeur du pied de page retirées aussi (la
+					     couleur de fond indique déjà le niveau sans ambiguïté - remonté
+					     par l'utilisateur : "le programme connaît automatiquement la
+					     valeur"). -->
+					<div class="flip-card-front">
+						<div class="modal-card-header">
+							<span class="modal-card-title" id="cardModalTitle">—</span>
+							<span class="modal-card-icon" id="cardModalCount">×0</span>
+						</div>
+						<div class="modal-card-center" id="cardModalArt"></div>
+					</div>
+					<div class="flip-card-back">
+						<div class="modal-card-header">
+							<span class="modal-card-title" id="cardModalBackTitle">—</span>
+						</div>
+						<!-- Étape "prix" (avant de générer le QR) - voir
+						     renderCardModalPriceStep(). Remplacée par le vrai QR une
+						     fois généré (voir generateCardModalQr()). -->
+						<div id="cardModalBackBody"></div>
+						<!-- "Échange avec la pioche" (18/10/2026, voir
+						     docs/14-reflexion-echange-pioche.md) : mécanisme COMMUN aux
+						     trois systèmes monétaires (dette/libre/troc), toujours
+						     affiché ici, en complément du flux vente/échange ci-dessus
+						     (cardModalBackBody) plutôt qu'à sa place - un appel serveur
+						     direct (exchangeWithPile), jamais une offre scannée par un
+						     autre joueur. Libellé/état (actif, grisé "déjà utilisé") géré
+						     par JS (voir openCardModal/exchangeCardWithPile dans
+						     player-view.js), jamais data-i18n statique ici : le texte
+						     change selon l'état. -->
+						<button type="button" class="btn-secondary" id="cardModalPileExchangeBtn" style="margin-top:0.5rem;width:100%;"></button>
+						<p class="qr-instruction" id="cardModalPileExchangeError" style="color:#fff;display:none;"></p>
+					</div>
+				</div>
+			</div>
+		</div>
+		<p class="galilee-explainer" style="color:rgba(255,255,255,0.85);margin-top:1rem;" data-i18n="playerView.card_modal_swipe_hint">Glissez horizontalement pour retourner la carte</p>
+	</div>
+
+	<!-- ===== Animation "Carré encaissé" (31/08/2026) =====
+	     Remonté par l'utilisateur : les carrés se produisaient en silence,
+	     sans aucun retour visuel - confusion totale sur ce qui se passait.
+	     Inspirée du code fourni en référence (Web Animations API : squash,
+	     convergence, implosion, flash+particules, apparition des 5 nouvelles
+	     cartes) - adaptée pour utiliser les VRAIES cartes du joueur (voir
+	     playSquareAnimation dans player-view.js) plutôt que des placeholders,
+	     et pour reprendre le fond indigo/violet de l'inscription (--bg/
+	     --bg-gradient-end) plutôt qu'un fond noir générique. Se déclenche
+	     automatiquement dès la réception de l'événement WebSocket "square"
+	     (voir connectPlayerWs), dure 3-4 secondes, puis referme et affiche
+	     "Mes cartes". -->
+	<!-- Infobulles temporaires (3 secondes) - remonté par l'utilisateur
+	     (02/09/2026) : "solde insuffisant" et "fin du tour". Voir
+	     showToast() dans player-view.js - conteneur toujours présent, vide
+	     tant qu'aucune infobulle n'est affichée. -->
+	<div class="toast-container" id="toastContainer"></div>
+
+	<div class="square-anim-overlay" id="squareAnimOverlay">
+		<div class="square-anim-title" id="squareAnimTitle"></div>
+		<div class="square-anim-board" id="squareAnimBoard"></div>
+		<div class="square-anim-subtitle" id="squareAnimSubtitle"></div>
+	</div>
+
+	<!-- ===== Animation "Mort du joueur" (26/09/2026) =====
+	     Remonté par l'utilisateur : "à l'entre deux tours, lorsque les morts
+	     sont annoncés... les smartphones des joueurs déclenchent une
+	     animation". Réutilisable par les trois systèmes monétaires en mode
+	     smartphone (dette/libre/troc) - voir GecoServer, diffusion
+	     WebSocket "death" déclenchée uniquement pour un joueur réellement
+	     suivi par smartphone (agnostique du système monétaire, comme le
+	     mécanisme du carré ci-dessus). Dézoome depuis la lune jusqu'à la
+	     scène complète (image fournie par l'utilisateur, voir
+	     img/death-background.jpg), puis le titre apparaît façon coup de
+	     tampon - rendu par js/vendor/cartoon-text.js (fourni par
+	     l'utilisateur) plutôt qu'un texte à gradient codé en dur, seul
+	     moyen de rester multilingue (une traduction ne se découpe jamais
+	     comme le français, voir le commentaire en tête de ce fichier
+	     vendorisé). Animation inspirée d'un second code de référence fourni
+	     par l'utilisateur (dézoom + impact tampon), adaptée aux conventions
+	     déjà en place dans cet écran (voir .square-anim-overlay). Se
+	     déclenche automatiquement dès la réception de l'événement
+	     WebSocket "death" (voir connectPlayerWs/playDeathAnimation) et
+	     reste affichée environ 1,5 seconde au total avant de refermer
+	     automatiquement (timing revu le 27/09/2026, inspiré d'un second
+	     fichier de référence fourni par l'utilisateur pour un rythme plus
+	     dynamique en cours de partie - voir DEATH_ANIM_TOTAL_DISPLAY_MS). -->
+	<div class="death-anim-overlay" id="deathAnimOverlay">
+		<div class="death-anim-zoom" id="deathAnimZoom"></div>
+		<div class="death-anim-title-host" id="deathAnimTitleHost"></div>
+	</div>
+
+	<!-- ===== Animation "Renaissance !" (27/09/2026) =====
+	     Remonté par l'utilisateur : "peux-tu faire de même avec la
+	     renaissance du joueur... le fond dézoome et le texte apparaît comme
+	     un coup de tampon, comme pour l'exemple précédent." Bloc réutilisable
+	     de façon totalement indépendante de "Mort du joueur" ci-dessus
+	     (voir playRebirthAnimation dans player-view.js) - MAIS enchaîné
+	     automatiquement juste après lui sur le même événement WebSocket
+	     "death" : ce moteur de jeu ne connaît qu'un seul événement DEATH qui
+	     déclenche à la fois la mort ET la renaissance immédiate (nouvelle
+	     main de départ) - il n'existe pas de second déclenchement distinct
+	     pour "la renaissance" à proprement parler (le bouton de l'assistant
+	     animateur s'appelle d'ailleurs déjà "Valider la renaissance" - voir
+	     app.js, wizNextDeathDU/wizNextDeathTroc/wizNextDeathInventory).
+	     Choix confirmé explicitement par l'utilisateur (question posée,
+	     réponse actée) : les deux animations à la suite plutôt que l'une
+	     remplaçant l'autre - raconte les deux temps forts du même instant de
+	     jeu. Dézoome depuis le cercle doré (où s'affiche le VRAI avatar du
+	     joueur, voir buildProfileAvatarHtml déjà utilisé par l'écran Profil)
+	     jusqu'à la scène ensoleillée complète (image fournie par
+	     l'utilisateur, voir img/rebirth-background.webp), puis le titre
+	     apparaît façon coup de tampon - même technique que "Mort du joueur"
+	     (js/vendor/cartoon-text.js, jamais un texte codé en dur, pour rester
+	     multilingue). Réutilisable par les trois systèmes monétaires en mode
+	     smartphone (dette/libre/troc) SANS AUCUN changement serveur : le
+	     chaînage se fait entièrement côté client sur la même diffusion
+	     "death" déjà agnostique du système monétaire. -->
+	<div class="rebirth-anim-overlay" id="rebirthAnimOverlay">
+		<div class="rebirth-anim-zoom" id="rebirthAnimZoom"></div>
+		<div class="rebirth-anim-avatar-circle" id="rebirthAnimAvatarCircle"></div>
+		<div class="rebirth-anim-title-host" id="rebirthAnimTitleHost"></div>
+	</div>
+
+	<!-- Flash plein écran partagé par "Mort du joueur" (rouge, à l'impact) et
+	     "Renaissance !" (blanc, masque l'enchaînement) - voir le commentaire
+	     détaillé dans player.css (.anim-flash-overlay) et player-view.js
+	     (playDeathAnimation/playRebirthAnimation). Un seul élément partagé :
+	     les deux animations ne sont jamais actives simultanément. -->
+	<div class="anim-flash-overlay" id="animFlashOverlay"></div>
+
+	<!-- ===== Animation "Commencez !" (début de tour, 10/10/2026) =====
+	     Remonté par l'utilisateur (image jointe "Debut.jpeg", scène de marché
+	     en forêt ensoleillée) : "à chaque début de tour, les écrans des
+	     smartphones des joueurs affichent l'image... ainsi que le texte
+	     'Commencez !', en haut... avec une animation... comme une
+	     explosion !". Déclenchée par le même événement WebSocket "event"/
+	     TURN déjà utilisé pour la bascule automatique vers l'onglet Cartes
+	     (voir connectPlayerWs/playTurnStartAnimation dans player-view.js) -
+	     agnostique du système monétaire (dette/libre/troc), comme la mort du
+	     joueur. Une fois l'animation terminée, bascule vers l'écran Cartes
+	     (demande explicite). -->
+	<div class="turnstart-anim-overlay" id="turnstartAnimOverlay">
+		<div class="turnstart-anim-zoom" id="turnstartAnimZoom"></div>
+		<div class="turnstart-anim-title-host" id="turnstartAnimTitleHost"></div>
+	</div>
+
+	<!-- ===== Animation "Stop !" (fin de tour, 10/10/2026) =====
+	     Remonté par l'utilisateur (image jointe "Stop.jpeg", même scène de
+	     marché en forêt mais de nuit, bordure décorative) : même principe que
+	     "Commencez !" ci-dessus, symétrique. Contrairement au début de tour,
+	     aucun événement WebSocket n'existait déjà pour "la fin de tour" (ni
+	     le bouton "Terminer le tour" de l'animateur, ni le compte à rebours
+	     automatique à zéro ne faisaient jusqu'ici d'appel serveur) - nouvelle
+	     route POST /api/games/{id}/turn/announce-end + diffusion WS
+	     "turn_ending" ajoutées pour ce seul besoin (voir GecoServer.java/
+	     app.js). Une fois l'animation terminée, bascule vers l'écran Profil
+	     (demande explicite, symétrique de "Commencez !" → Cartes). -->
+	<div class="turnend-anim-overlay" id="turnendAnimOverlay">
+		<div class="turnend-anim-zoom" id="turnendAnimZoom"></div>
+		<div class="turnend-anim-title-host" id="turnendAnimTitleHost"></div>
+	</div>
+
+	<!-- ===== Animation "Prison !" (11/10/2026, dette+smartphone uniquement) =====
+	     Remonté par l'utilisateur (image jointe "13.jpg", prisonnier derrière
+	     des barreaux) : "Appuie toi sur l'animation de la mort mais remplace
+	     l'illustration par celle ci-jointe et le texte éditable en html par
+	     'Prison !'... l'image se fige sur l'écran du joueur pendant tout le
+	     tour suivant, lui empêchant de jouer. L'image disparaitra
+	     automatiquement à la fin du tour." Même structure DOM que
+	     .death-anim-overlay (voir plus haut) - MÊME dézoom rapide, texte rendu
+	     par js/vendor/cartoon-text.js pour rester multilingue - mais ne se
+	     referme JAMAIS tout seul après son entrée (voir playPrisonAnimation/
+	     syncPrisonOverlay dans player-view.js) : reste actif jusqu'à la fin du
+	     tour suivant (événement WS "turn_ending", ou détection que
+	     PlayerSelfViewDto.inPrisonThisTurn est repassé à false au prochain
+	     rafraîchissement périodique - filet de sécurité si ce message WS
+	     était manqué). Déclenchée par l'événement WebSocket "prison" (voir
+	     GecoServer.java, route POST /api/games/{id}/events, cas PRISON) - à
+	     l'entre-deux-tours, pas au prochain TURN (voir
+	     Player.prisonUntilTurn pour le raisonnement complet du timing). -->
+	<div class="prison-anim-overlay" id="prisonAnimOverlay">
+		<div class="prison-anim-zoom" id="prisonAnimZoom"></div>
+		<div class="prison-anim-title-host" id="prisonAnimTitleHost"></div>
+	</div>
+
+	<!-- ===== Onglet "Stats" : classement complet ===== -->
+	<div id="leaderboardScreen" class="main-content hidden">
+		<section class="card leaderboard-card">
+			<h2 class="card-subtitle mb-12" data-i18n="playerView.nav_leaderboard">Classement de la partie</h2>
+			<ul class="leaderboard-list" id="leaderboardBody"></ul>
+		</section>
+	</div>
+
+	<!-- ===== Historique personnel (accessible depuis l'onglet Profil, pas
+	     un onglet à part entière - voir player-view.html/js, 5 places déjà
+	     prises par Accueil/Cartes/Scanner/Stats/Profil). ===== -->
+	<div id="historyScreen" class="main-content hidden">
+		<section class="card">
+			<h2 class="card-subtitle mb-12" data-i18n="playerView.nav_history">Historique</h2>
+			<ul class="leaderboard-list" id="historyBody"></ul>
+		</section>
+	</div>
+
+	<!-- ===== Étape 3, monnaie dette : demande de crédit ===== -->
+	<div id="creditRequestScreen" class="main-content hidden">
+		<section class="card">
+			<h2 class="card-subtitle mb-12" data-i18n="playerView.credit_request_title">Demander un crédit</h2>
+			<div id="creditRequestBody"></div>
+		</section>
+	</div>
+
+		<!-- ===== Vente : étape 1, choisir la carte ===== -->
+		<section id="sellPicker" class="join-card hidden">
+			<div id="sellCatalogGroups"></div>
+		</section>
+
+		<!-- ===== Vente : étape 2, fixer le prix ===== -->
+		<section id="sellPrice" class="join-card hidden">
+			<div id="sellPriceCardInfo" class="trade-card-info"></div>
+			<div class="price-steppers">
+				<div class="price-stepper" data-coin="weak">
+					<span class="price-stepper-label" data-i18n="trade.coin_weak">Jetons faibles</span>
+					<div class="price-stepper-controls">
+						<button type="button" class="stepper-btn" data-delta="-1">−</button>
+						<span class="stepper-value" data-value="weak">0</span>
+						<button type="button" class="stepper-btn" data-delta="1">+</button>
+					</div>
+				</div>
+				<div class="price-stepper" data-coin="medium">
+					<span class="price-stepper-label" data-i18n="trade.coin_medium">Jetons moyens</span>
+					<div class="price-stepper-controls">
+						<button type="button" class="stepper-btn" data-delta="-1">−</button>
+						<span class="stepper-value" data-value="medium">0</span>
+						<button type="button" class="stepper-btn" data-delta="1">+</button>
+					</div>
+				</div>
+				<div class="price-stepper" data-coin="strong">
+					<span class="price-stepper-label" data-i18n="trade.coin_strong">Jetons forts</span>
+					<div class="price-stepper-controls">
+						<button type="button" class="stepper-btn" data-delta="-1">−</button>
+						<span class="stepper-value" data-value="strong">0</span>
+						<button type="button" class="stepper-btn" data-delta="1">+</button>
+					</div>
+				</div>
+			</div>
+			<button type="button" id="btnGenerateQr" class="btn-primary btn-block" data-i18n="trade.btn_generate_qr">Générer le QR code</button>
+		</section>
+
+		<!-- ===== Vente : étape 3, QR affiché + compte à rebours ===== -->
+		<section id="sellQr" class="join-card hidden" style="text-align:center;">
+			<!-- Contexte de la carte conservé visible pendant tout l'affichage du QR
+			     (voir player-view.js:generateQr) - reprend le même bloc que l'étape prix. -->
+			<div id="sellQrCardInfo" class="trade-card-info" style="text-align:left;"></div>
+			<div id="sellQrCode" class="qr-box"></div>
+			<p class="qr-code-text" id="sellQrCodeText"></p>
+			<!-- Anneau "pièce qui se vide" - signature visuelle de l'écran de vente
+			     (voir player.css / player-view.js:renderQrAndCountdown). Le cercle
+			     doré se réduit avec le temps restant, comme une pièce qu'on dépense -
+			     ancre visuellement l'idée d'une offre à durée de vie limitée, plus
+			     parlant qu'un simple texte "1:30". -->
+			<div id="coinTimer" class="coin-timer">
+				<svg viewBox="0 0 120 120" class="coin-timer-ring">
+					<circle class="coin-timer-track" cx="60" cy="60" r="52"></circle>
+					<circle id="coinTimerProgress" class="coin-timer-progress" cx="60" cy="60" r="52"></circle>
+				</svg>
+				<span class="coin-timer-value" id="qrCountdownValue">1:30</span>
+			</div>
+			<p class="galilee-explainer" data-i18n="trade.qr_instructions">Présentez ce QR code à l'acheteur pour qu'il le scanne.</p>
+			<p id="qrExpiredMsg" class="field-error hidden" data-i18n="trade.qr_expired">⏱️ Ce QR code a expiré.</p>
+			<button type="button" id="btnRegenerateQr" class="btn-primary btn-block hidden" data-i18n="trade.btn_regenerate_qr">Générer un nouveau QR code</button>
+			<button type="button" id="btnCancelSell" class="btn-cancel-link" data-i18n="trade.btn_cancel_sell">✕ Annuler la vente</button>
+		</section>
+
+		<!-- ===== Achat : caméra ===== -->
+		<!-- ===== Achat : caméra plein écran (mockup de référence, 30/08/2026) =====
+		     Repris quasi verbatim (viseur à coins + ligne laser + barre
+		     d'outils basse), MAIS branché sur la VRAIE caméra déjà
+		     fonctionnelle (getUserMedia + jsQR, voir openScan/scanTick) -
+		     jamais de fausse caméra/aperçu de carte factice comme dans la
+		     référence (qui n'avait pas de vraie caméra à montrer). -->
+		<section id="scanCamera" class="scanner-modal hidden">
+			<header class="scanner-header">
+				<button type="button" class="icon-btn-light" id="scannerCloseBtn" aria-label="Retour"></button>
+				<h1 class="scanner-title" data-i18n="trade.scan_title">Scannez le QR du vendeur</h1>
+				<span style="width:22px;"></span>
+			</header>
+			<div class="camera-viewport">
+				<!-- Vraie caméra (voir openScan) - pas un fond décoratif. -->
+				<video id="scanVideo" class="camera-feed-video" playsinline autoplay muted></video>
+				<div class="scanner-target-box" aria-hidden="true">
+					<div class="corner corner-top-left"></div>
+					<div class="corner corner-top-right"></div>
+					<div class="corner corner-bottom-left"></div>
+					<div class="corner corner-bottom-right"></div>
+					<div class="scan-laser-line"></div>
+				</div>
+				<p class="scanner-instruction" data-i18n="trade.scan_instruction">Placez le code dans le cadre pour scanner automatiquement</p>
+				<p id="scanCameraError" class="field-error hidden" data-i18n="trade.scan_camera_error">⚠️ Caméra indisponible. Vérifiez les autorisations de votre navigateur.</p>
+			</div>
+			<div class="scanner-bottom-bar">
+				<button type="button" class="scanner-tool-btn" id="scannerHistoryBtn">
+					<span class="tool-icon-circle" id="scannerHistoryIcon"></span>
+					<span data-i18n="playerView.nav_history">Historique</span>
+				</button>
+				<button type="button" class="scanner-flash-btn hidden" id="scannerFlashBtn" aria-label="Activer flash"></button>
+				<button type="button" class="scanner-tool-btn" id="btnSwitchToManual">
+					<span class="tool-icon-circle" id="scannerKeyboardIcon"></span>
+					<span data-i18n="trade.btn_switch_to_manual_short">Saisir le code</span>
+				</button>
+			</div>
+		</section>
+
+		<!-- ===== Achat : saisie manuelle du code (repli, voir §5.1 du cahier des charges) ===== -->
+		<section id="scanManual" class="join-card hidden">
+			<label class="field-label" for="manualCodeInput" data-i18n="trade.manual_entry_label">Code à 6 caractères</label>
+			<input id="manualCodeInput" class="field-input qr-code-input" type="text" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="ABC123">
+			<p id="manualCodeError" class="field-error hidden"></p>
+			<button type="button" id="btnSubmitManualCode" class="btn-primary btn-block" data-i18n="trade.btn_validate_code">Valider</button>
+		</section>
+
+		<!-- ===== Achat : confirmation avant paiement ===== -->
+		<section id="scanConfirm" class="join-card hidden">
+			<h2 data-i18n="trade.confirm_title">Confirmer l'achat ?</h2>
+			<!-- Remonté par l'utilisateur (31/08/2026) : "monte les boutons
+			     Confirmer l'achat et Annuler tout en haut, en premier, pour
+			     qu'on les voit tout de suite" - avant le détail de la carte,
+			     pas après. -->
+			<button type="button" id="btnConfirmBuy" class="btn-primary btn-block" style="margin-top:0.9rem;" data-i18n="trade.btn_confirm_buy">Confirmer l'achat</button>
+			<button type="button" id="btnCancelBuy" class="btn-secondary btn-block" data-i18n="trade.btn_cancel">Annuler</button>
+			<div id="scanConfirmInfo" class="trade-card-info" style="margin-top:1.2rem;"></div>
+			<!-- Solde avant/après (voir GameService.computeTradeBalance et
+			     player-view.js:renderScanConfirm) - rempli dynamiquement. -->
+			<div id="scanConfirmBalanceRows" class="trade-balance-rows"></div>
+			<p id="scanConfirmError" class="field-error hidden"></p>
+		</section>
+
+		<!-- ===== Achat/Vente : résultat =====
+		     Refonte du 31/08/2026 (remonté par l'utilisateur, code HTML/CSS
+		     fourni en référence exacte) : centré verticalement, se ferme tout
+		     seul après 3 secondes vers "Mes cartes" (voir showTradeResult dans
+		     player-view.js) - plus de bouton "Retour" à cliquer. -->
+		<section id="tradeResult" class="join-card trade-result-v2 hidden">
+			<div id="tradeResultIcon" class="trade-result-v2-icon"></div>
+			<h2 id="tradeResultTitle" class="trade-result-v2-title"></h2>
+			<p id="tradeResultBody" class="trade-result-v2-desc"></p>
+			<hr class="trade-result-v2-divider">
+			<footer class="trade-result-v2-footer">
+				<div class="trade-result-v2-balance">
+					<span class="trade-result-v2-label" data-i18n="trade.new_balance_label">Nouveau solde</span>
+					<div class="trade-result-v2-amount-group">
+						<span class="trade-result-v2-amount" id="tradeResultNewBalance">—</span>
+						<span class="trade-result-v2-unit" data-i18n="playerView.stat_unit_coins">jetons</span>
+					</div>
+				</div>
+				<div class="trade-result-v2-delta" id="tradeResultDelta"></div>
+			</footer>
+		</section>
+
+	</div>
+
+	<!-- ===== Barre de navigation basse PERSISTANTE ===== (bouton central
+	     "scanner" en relief, voir CSS .scan-btn - reprend exactement la
+	     référence fournie par l'utilisateur, licence des icônes Lucide ISC). -->
+	<nav class="bottom-nav" id="bottomNav">
+		<button type="button" class="nav-item" id="navBtnHome">
+			<span id="navIcHome"></span>
+			<span data-i18n="playerView.nav_home">Accueil</span>
+		</button>
+		<button type="button" class="nav-item" id="navBtnCards">
+			<span id="navIcCards"></span>
+			<span data-i18n="playerView.nav_cards_short">Cartes</span>
+		</button>
+		<button type="button" class="nav-item scan-btn-wrapper" id="navBtnScan" aria-label="Scanner">
+			<div class="scan-btn"><span id="navIcScan"></span></div>
+		</button>
+		<button type="button" class="nav-item" id="navBtnStats">
+			<span id="navIcStats"></span>
+			<span data-i18n="playerView.nav_stats_short">Stats</span>
+		</button>
+		<button type="button" class="nav-item" id="navBtnProfile">
+			<span id="navIcProfile"></span>
+			<span data-i18n="playerView.nav_profile_short">Profil</span>
+		</button>
+	</nav>
+</div>
+
+	<!-- Remonté par l'utilisateur (09/09/2026) : "toujours avoir des logs...
+	     sur les applications smartphone des joueurs" - pas d'outils de
+	     développement disponibles sur un navigateur de smartphone (voir
+	     player-view.js, pushDebugLog) - ce petit badge reste discret et
+	     invisible tant qu'aucune anomalie n'a été capturée (voir
+	     updateDebugBadge), pour ne jamais gêner une partie qui se déroule
+	     normalement. -->
+	<button type="button" id="debugLogBadge" class="debug-log-badge hidden" aria-label="Journal de diagnostic">🐞</button>
+	<div id="debugLogPanel" class="debug-log-panel hidden">
+		<div class="debug-log-panel-header">
+			<span data-i18n="playerView.debug_log_title">Journal de diagnostic</span>
+			<button type="button" id="debugLogCopyBtn" data-i18n="playerView.debug_log_copy">Copier</button>
+			<button type="button" id="debugLogCloseBtn">✕</button>
+		</div>
+		<pre id="debugLogContent"></pre>
+	</div>
+
+	<!-- Bibliothèques hébergées localement (voir js/vendor/) plutôt qu'en CDN -
+	     remonté par un utilisateur (28/08/2026) : sur un réseau sans accès
+	     internet réel (partage de connexion isolé, atelier hors ligne...), un
+	     CDN externe ne charge jamais, et le scan QR "ne fait rien" sans
+	     aucune erreur visible pour l'utilisateur - exactement le symptôme
+	     observé. Même raisonnement que pour la police Sora (voir player.css). -->
+	<script src="/js/vendor/qrcode.js"></script>
+	<script src="/js/vendor/jsQR.js"></script>
+	<script src="/js/vendor/cartoon-text.js"></script>
+	<script src="/js/i18n.js"></script>
+	<script src="/js/player-view.js"></script>
 </body>
 </html>

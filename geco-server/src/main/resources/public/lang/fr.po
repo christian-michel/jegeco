@@ -152,6 +152,18 @@ msgstr "La masse monétaire ne diminue jamais à la mort d'un joueur - sa renais
 msgid "newgame.token_penalty_title"
 msgstr "Règles officielles : geconomicus.glibre.org/libre_money.html - un jeton est retiré au joueur lors de la rotation de la monnaie. Facultatif."
 
+msgid "newgame.advanced_settings_label"
+msgstr "Réglages avancés"
+
+msgid "newgame.weak_coin_label_smartphone"
+msgstr "1 jeton = combien d'unités monétaires (ex. : combien de G1) ?"
+
+msgid "newgame.weak_card_value_du_label"
+msgstr "Valeur d'une carte faible en DU ?"
+
+msgid "newgame.weak_card_value_du_title"
+msgstr "Prix d'une carte faible en monnaie libre smartphone, exprimé en DU (les cartes moyenne/forte/tresforte suivent automatiquement les mêmes proportions : x2/x4/x8)."
+
 msgid "newgame.players_label"
 msgstr "Joueurs"
 
@@ -265,6 +277,12 @@ msgstr "Investissement banque"
 msgid "event.type.ASSESSMENT_FINAL"
 msgstr "Bilan final banque"
 
+# Remonté par l'utilisateur (02/09/2026) : "WEALTH_CHECKPOINT... il faudrait
+# le remplacer par un nom plus explicite (ex. : inventaire monétaire ou DU)"
+# - repris ici avec la mécanique exacte plutôt qu'un terme encore ambigu.
+msgid "event.type.WEALTH_CHECKPOINT"
+msgstr "Solde constaté (jetons)"
+
 # ============ Classification automatique "Ne peut pas payer" (Saisie/Banqueroute/Prison) ============
 msgid "event.outcome.seizure_simple_label"
 msgstr "Saisie"
@@ -360,6 +378,9 @@ msgstr "Masse monétaire"
 msgid "game.players_title"
 msgstr "Joueurs"
 
+msgid "game.invite_btn"
+msgstr "📱 Inviter"
+
 msgid "game.add_player_btn"
 msgstr "+ Joueur"
 
@@ -390,6 +411,12 @@ msgstr "Tour {turn} / {total}"
 msgid "game.status_dead"
 msgstr "Mort — renaît au prochain tour"
 
+msgid "game.status_quit_still_receiving_du"
+msgstr "Sorti — touche encore le DU"
+
+msgid "game.status_quit_short"
+msgstr "sorti"
+
 msgid "game.status_prison"
 msgstr "Prison — passe ce tour"
 
@@ -413,6 +440,18 @@ msgstr "Renommer ce joueur"
 
 msgid "game.player_copy_link_title"
 msgstr "Copier le lien individuel de ce joueur"
+
+msgid "game.player_qr_title"
+msgstr "QR code personnel de ce joueur (resynchroniser son téléphone)"
+
+msgid "game.player_qr_dialog_title"
+msgstr "QR personnel de {name}"
+
+msgid "game.player_qr_dialog_intro"
+msgstr "À scanner avec le téléphone de ce joueur pour (re)rejoindre cette partie avec son rôle - utile après une reprise des joueurs d'une partie précédente."
+
+msgid "game.qr_unavailable"
+msgstr "QR indisponible (bibliothèque non chargée)"
 
 msgid "game.pin_badge_title"
 msgstr "Cliquer pour copier le code PIN de cette partie"
@@ -446,6 +485,9 @@ msgstr "Nouvel événement — {name}"
 
 msgid "game.field_event_type"
 msgstr "Type d'événement"
+
+msgid "game.field_player_name"
+msgstr "Prénom du joueur"
 
 msgid "game.field_principal"
 msgstr "Montant principal"
@@ -809,12 +851,6 @@ msgstr "Premier joueur"
 msgid "game.troc_counterparty_label"
 msgstr "Second joueur"
 
-msgid "game.troc_goods_from_initiator_label"
-msgstr "Biens donnés par le premier joueur"
-
-msgid "game.troc_goods_from_counterparty_label"
-msgstr "Biens donnés par le second joueur"
-
 msgid "game.troc_same_player_error"
 msgstr "Les deux joueurs de l'échange doivent être différents."
 
@@ -826,6 +862,9 @@ msgstr "Inventaire des morts et renaissance"
 
 msgid "wiz.death_troc_intro"
 msgstr "Pour chaque joueur qui meurt ce tour, comptez ses biens avant qu'il ne renaisse avec la dotation de départ : {n} biens et autant de jetons de temps de vie."
+
+msgid "wiz.death_troc_prefill_note"
+msgstr "Champs pré-remplis à partir de l'inventaire suivi en direct - vérifiez avant de valider, corrigez si besoin."
 
 msgid "game.player_meta_troc"
 msgstr "biens {goods}"
@@ -842,6 +881,15 @@ msgstr "Valider"
 
 msgid "common.cancel"
 msgstr "Annuler"
+
+msgid "common.close"
+msgstr "Fermer"
+
+msgid "common.copy_link"
+msgstr "Copier le lien"
+
+msgid "common.copied"
+msgstr "Copié"
 
 # ============ Assistant de fin de tour ============
 msgid "wiz.continue_btn"
@@ -878,19 +926,16 @@ msgid "wiz.death_du_result"
 msgstr "Inventaire avant mort : {currentValue} jetons. Renaît avec le DU seul : {du} jetons."
 
 msgid "wiz.death_du_breakdown"
-msgstr "À lui redonner : {weak} jeton(s) faible(s), {medium} moyen(s), {strong} fort(s)."
+msgstr "À lui redonner : {weak} jeton(s)."
 
 msgid "wiz.other_du_title"
 msgstr "Distribution du DU"
 
-msgid "wiz.du_formula"
-msgstr "Dividende Universel de ce tour : <strong>{du}</strong> (masse monétaire {mass} ÷ (7 × {count} joueurs actifs × facteur {factor}), tronqué - indépendant du facteur carte/monnaie choisi."
-
-msgid "wiz.target_formula"
-msgstr "Pour information, la base théorique de la masse monétaire est : 7 × {count} joueurs actifs = {base}, puis × facteur carte/monnaie ({factor}) = <strong>{target}</strong>."
+msgid "wiz.du_formula_trm"
+msgstr "Cette valeur est calculée par la formule de la Théorie Relative de la Monnaie (TRM), à partir de la masse monétaire actuelle et du nombre de joueurs vivants - elle change à chaque tour. Convertie en jetons faibles (valeur d'une pièce faible = {weakCoinValue}) : <strong>{jetons} jetons</strong> à distribuer."
 
 msgid "wiz.du_value_intro"
-msgstr "Dividende Universel (DU) de ce tour : <strong>{du} jetons</strong>."
+msgstr "Dividende Universel (DU) de ce tour : <strong>{du} unités monétaires</strong>."
 
 msgid "wiz.other_du_intro"
 msgstr "Pour chaque joueur, comptez ses jetons actuels puis donnez-lui le nouveau total calculé."
@@ -930,6 +975,9 @@ msgstr "Aucun autre joueur endetté ce tour-ci."
 
 msgid "wiz.dying_indebted_alert"
 msgstr "Les joueurs qui meurent ce tour doivent d'abord régler leur crédit avec la banque."
+
+msgid "wiz.quick_repay_insufficient_balance_alert"
+msgstr "{name} doit {owed} mais n'a que {balance} jetons - le remboursement rapide est bloqué pour ne pas créer de monnaie fantôme. Utilisez \"Ne peut pas payer\" pour une saisie partielle."
 
 msgid "wiz.end_inventory_title"
 msgstr "Sortie de tous les joueurs"
@@ -976,8 +1024,17 @@ msgstr "Décès"
 msgid "wiz.all_players_money_title"
 msgstr "Inventaire en jetons de tous les joueurs"
 
+msgid "wiz.all_players_money_title_monetary"
+msgstr "Inventaire en unités monétaires de tous les joueurs"
+
 msgid "wiz.all_players_money_intro"
 msgstr "Avant toute chose, notez combien de jetons faibles, moyens et forts possède chaque joueur actif en ce moment - mourants et survivants confondus. Ce contrôle sert à vérifier que le total correspond bien à la masse monétaire globale, avant que la mort ne vienne la modifier."
+
+msgid "wiz.all_players_money_intro_monetary"
+msgstr "Avant toute chose, notez la valeur en unités monétaires que possède chaque joueur actif en ce moment - mourants et survivants confondus. Ce contrôle sert à vérifier que le total correspond bien à la masse monétaire globale, avant que la mort ne vienne la modifier."
+
+msgid "wiz.all_players_money_prefill_note"
+msgstr "Champs pré-remplis à partir des transactions smartphone et du dernier solde connu - vérifiez avant de valider, corrigez si besoin."
 
 msgid "wiz.step2_intro"
 msgstr "Sélectionnez le(s) joueur(s) qui meurent ce tour. Ils ne pourront plus échanger et renaîtront au tour suivant avec 0 unité."
@@ -1145,6 +1202,12 @@ msgstr "Richesse finale par joueur"
 msgid "report.chart_money_mass_title"
 msgstr "Évolution de la masse monétaire"
 
+msgid "report.chart_money_mass_explainer"
+msgstr "Valeurs exprimées en unités monétaires (ex. : G1), jamais en nombre de jetons."
+
+msgid "report.chart_money_mass_axis"
+msgstr "Unités monétaires"
+
 msgid "report.chart_bank_profit_title"
 msgstr "Bénéfices de la banque"
 
@@ -1164,7 +1227,13 @@ msgid "report.activity_col_player"
 msgstr "Joueur"
 
 msgid "report.activity_col_transactions"
-msgstr "Transactions"
+msgstr "Opérations de crédit"
+
+msgid "report.activity_col_transactions_title"
+msgstr "Emprunt, remboursement, intérêt, saisie, prison - pas les achats/ventes de cartes"
+
+msgid "report.activity_disclaimer"
+msgstr "Ce tableau ne compte que les opérations de crédit (emprunt, remboursement, intérêt, saisie, prison) - pas les achats/ventes de cartes, voir \"Échanges monétaires\" ci-dessous."
 
 msgid "report.activity_col_borrowed"
 msgstr "Emprunté (total)"
@@ -1189,6 +1258,125 @@ msgstr "Valeur relative (moyenne = 1)"
 
 msgid "report.galilee_explainer"
 msgstr "En valeur relative, chaque compte tend vers 1 (la moyenne) au fil des tours — cliquez sur un nom dans la légende pour isoler/masquer sa courbe et comparer."
+
+msgid "report.wealth_combined_title"
+msgstr "Unités monétaires + cartes dans le temps"
+
+msgid "report.wealth_combined_explainer"
+msgstr "Richesse totale de chaque joueur (unités monétaires et cartes valeurs additionnées, converties en unités monétaires) — cliquez sur un nom dans la légende pour isoler/masquer sa courbe."
+
+msgid "report.wealth_cards_title"
+msgstr "Valeur des cartes dans le temps"
+
+msgid "report.wealth_cards_explainer"
+msgstr "Valeur des cartes détenues par chaque joueur, converties en unités monétaires, jamais les unités monétaires elles-mêmes — cliquez sur un nom dans la légende pour isoler/masquer sa courbe."
+
+# ============ Échanges monétaires + masse détaillée (étape 3, smartphone) ============
+msgid "report.exchange_section_title"
+msgstr "Échanges monétaires"
+
+msgid "report.exchange_chart_by_turn_title"
+msgstr "Échanges par tour (nombre et valeur)"
+
+msgid "report.exchange_chart_by_player_title"
+msgstr "Échanges par joueur"
+
+msgid "report.mass_section_title"
+msgstr "Masse monétaire détaillée"
+
+msgid "report.mass_section_explainer"
+msgstr "Valeurs exprimées en unités monétaires (ex. : G1), jamais en nombre de jetons."
+
+msgid "report.mass_chart_delta_title"
+msgstr "Création / destruction monétaire par tour"
+
+msgid "report.mass_chart_per_player_title"
+msgstr "Accès à la monnaie (masse / joueurs actifs)"
+
+msgid "report.exchange_stat_count"
+msgstr "Échanges au total"
+
+msgid "report.exchange_stat_value"
+msgstr "Valeur totale échangée"
+
+msgid "report.exchange_stat_avg_value"
+msgstr "Valeur moyenne / échange"
+
+msgid "report.exchange_stat_median_value"
+msgstr "Valeur médiane / échange"
+
+msgid "report.exchange_stat_avg_per_turn"
+msgstr "Échanges moyens / tour"
+
+msgid "report.exchange_stat_median_per_turn"
+msgstr "Échanges médians / tour"
+
+msgid "report.mass_stat_avg_per_player"
+msgstr "Masse moyenne / joueur actif"
+
+msgid "report.mass_stat_median_per_player"
+msgstr "Masse médiane / joueur actif"
+
+msgid "report.mass_stat_avg_delta"
+msgstr "Variation moyenne / tour"
+
+msgid "report.mass_stat_median_delta"
+msgstr "Variation médiane / tour"
+
+msgid "report.exchange_chart_count_legend"
+msgstr "Nombre d'échanges"
+
+msgid "report.exchange_chart_value_legend"
+msgstr "Valeur échangée"
+
+msgid "report.exchange_chart_count_axis"
+msgstr "Nombre d'échanges"
+
+msgid "report.exchange_chart_value_axis"
+msgstr "Unités monétaires"
+
+msgid "report.mass_chart_delta_legend"
+msgstr "Variation de la masse monétaire"
+
+# ============ Échanges troc (étape 3, smartphone, 11/10/2026 - parité des écrans Statistiques) ============
+msgid "report.troc_exchange_section_title"
+msgstr "Échanges troc"
+
+msgid "report.troc_exchange_section_explainer"
+msgstr "Valeurs exprimées en valeur troc (pondération faible=1, moyenne=4, forte/très forte=16), jamais en unités monétaires - le troc n'en utilise aucune."
+
+msgid "report.troc_exchange_chart_by_turn_title"
+msgstr "Échanges par tour (nombre et valeur)"
+
+msgid "report.troc_exchange_chart_by_player_title"
+msgstr "Échanges par joueur"
+
+msgid "report.troc_exchange_stat_count"
+msgstr "Échanges au total"
+
+msgid "report.troc_exchange_stat_value"
+msgstr "Valeur totale échangée"
+
+msgid "report.troc_exchange_stat_avg_value"
+msgstr "Valeur moyenne / échange"
+
+msgid "report.troc_exchange_stat_median_value"
+msgstr "Valeur médiane / échange"
+
+msgid "report.troc_exchange_stat_avg_per_turn"
+msgstr "Échanges moyens / tour"
+
+msgid "report.troc_exchange_stat_median_per_turn"
+msgstr "Échanges médians / tour"
+
+msgid "report.troc_exchange_chart_value_legend"
+msgstr "Valeur échangée"
+
+msgid "report.troc_exchange_chart_value_axis"
+msgstr "Valeur troc"
+
+msgid "report.troc_stat_final_exchanges"
+msgstr "Échanges au total"
 
 # ============ "Toutes les parties" et "Comparer des parties" ============
 msgid "games.all_title"
@@ -1235,3 +1423,1078 @@ msgstr "Richesse finale brute de chaque joueur, partie par partie."
 
 msgid "compare.explainer_corrected"
 msgstr "Même comparaison, mais en retranchant ce que chaque joueur a reçu \"gratuitement\" (dotation initiale, et en monnaie libre le DU moyen reçu à la naissance et à l'évaluation finale) - pour ne comparer que la richesse réellement produite pendant la partie."
+
+# ============ Étape 3 : mode de jeu (classique/smartphone) ============
+msgid "settings.game_mode_title"
+msgstr "Mode de jeu"
+
+msgid "settings.game_mode_intro"
+msgstr "Choisissez comment se jouent les échanges entre joueurs : avec les cartes et jetons physiques habituels, ou avec le smartphone de chaque joueur."
+
+msgid "settings.game_mode_classic_label"
+msgstr "Classique (cartes et jetons physiques)"
+
+msgid "settings.game_mode_smartphone_label"
+msgstr "Smartphone (un téléphone par joueur)"
+
+# ============ Étape 3 : tableaux Cartes/Visuels/Avatars ============
+msgid "settings.catalogs_title"
+msgstr "Visuels du mode smartphone"
+
+msgid "settings.catalogs_intro"
+msgstr "Ces trois tableaux décrivent les cartes, leurs illustrations et les avatars disponibles. Cliquez sur une ligne pour en modifier les métadonnées (jamais l'image elle-même)."
+
+msgid "settings.catalog_tab_cards"
+msgstr "Cartes"
+
+msgid "settings.catalog_tab_visuals"
+msgstr "Visuels"
+
+msgid "settings.catalog_tab_avatars"
+msgstr "Avatars"
+
+msgid "settings.catalog_tab_backgrounds"
+msgstr "Fonds de carte"
+
+msgid "settings.catalog_background_readonly"
+msgstr "Le fichier d'image lui-même se remplace en déposant un nouveau fichier de même nom sur le disque - rien d'autre à modifier ici."
+
+msgid "settings.catalog_loading"
+msgstr "Chargement…"
+
+msgid "settings.catalog_empty"
+msgstr "Aucune entrée dans ce catalogue."
+
+msgid "settings.catalog_zoombox_title"
+msgstr "Modifier les métadonnées"
+
+msgid "settings.catalog_no_visual"
+msgstr "Aucun visuel assigné"
+
+msgid "settings.catalog_field_level"
+msgstr "Niveau"
+
+msgid "settings.catalog_field_sector"
+msgstr "Secteur"
+
+msgid "settings.catalog_field_visual"
+msgstr "Visuel assigné"
+
+msgid "settings.catalog_field_name_intro"
+msgstr "Nom de la carte, dans chaque langue installée :"
+
+msgid "settings.catalog_field_label_intro"
+msgstr "Étiquette du visuel, dans chaque langue installée :"
+
+msgid "settings.catalog_field_filename_label"
+msgstr "Fichier"
+
+msgid "settings.catalog_field_genre"
+msgstr "Genre"
+
+msgid "settings.catalog_field_age"
+msgstr "Tranche d'âge"
+
+# ---- Valeurs fixes (niveau) ----
+msgid "catalog.level.faible"
+msgstr "Faible"
+
+msgid "catalog.level.moyenne"
+msgstr "Moyenne"
+
+msgid "catalog.level.forte"
+msgstr "Forte"
+
+msgid "catalog.level.tresforte"
+msgstr "Très forte"
+
+# ---- Valeurs fixes (secteur - catalogue de démonstration) ----
+msgid "catalog.sector.alimentation"
+msgstr "Alimentation"
+
+msgid "catalog.sector.agriculture"
+msgstr "Agriculture"
+
+msgid "catalog.sector.ressources"
+msgstr "Ressources"
+
+# ---- Valeurs fixes (secteur, suite - ajoutées le 28/08/2026 pour couvrir
+# l'intégralité des 104 cartes du catalogue, les 3 ci-dessus ne suffisant
+# qu'à une partie ; voir docs/13-*, taxonomie transversale indépendante du
+# niveau/de l'époque) ----
+msgid "catalog.sector.artisanat"
+msgstr "Artisanat & Habitat"
+
+msgid "catalog.sector.culture"
+msgstr "Culture & Communication"
+
+msgid "catalog.sector.transport"
+msgstr "Transport"
+
+msgid "catalog.sector.industrie"
+msgstr "Industrie & Mécanique"
+
+msgid "catalog.sector.technologie"
+msgstr "Technologie & Numérique"
+
+# ---- Valeurs fixes (règle - MDBC, "aucune" pour toutes les cartes aujourd'hui) ----
+msgid "catalog.rule.aucune"
+msgstr "Aucune"
+
+# ---- Valeurs fixes (avatars : genre / tranche d'âge) ----
+msgid "catalog.avatar_genre.homme"
+msgstr "Homme"
+
+msgid "catalog.avatar_genre.femme"
+msgstr "Femme"
+
+msgid "catalog.avatar_genre.neutre"
+msgstr "Neutre"
+
+msgid "catalog.avatar_age.enfant"
+msgstr "Enfant"
+
+msgid "catalog.avatar_age.adulte"
+msgstr "Adulte"
+
+msgid "catalog.avatar_age.senior"
+msgstr "Senior"
+
+# ============ Écran mobile "Rejoindre la partie" (join.html/player.js) ============
+msgid "join.subtitle_default"
+msgstr "Bienvenue dans la partie !"
+
+msgid "join.error_not_found"
+msgstr "⚠️ Impossible de trouver cette partie. Vérifiez le lien ou redemandez un nouveau QR code à l'animateur."
+
+msgid "join.step1_title"
+msgstr "1. Créez votre joueur"
+
+msgid "join.name_label"
+msgstr "Votre prénom"
+
+msgid "join.name_placeholder"
+msgstr "Alice"
+
+msgid "join.age_label"
+msgstr "Votre âge"
+
+msgid "join.age_option"
+msgstr "{age} ans"
+
+msgid "join.color_label"
+msgstr "Votre couleur"
+
+msgid "join.btn_continue"
+msgstr "Continuer"
+
+msgid "join.error_missing_name"
+msgstr "Merci d'indiquer votre prénom."
+
+msgid "join.step2_title"
+msgstr "2. Créez votre avatar"
+
+msgid "join.mode_gallery"
+msgstr "Galerie"
+
+msgid "join.mode_custom"
+msgstr "Personnalisé"
+
+msgid "join.filter_genre_all"
+msgstr "Genre : tous"
+
+msgid "join.filter_age_all"
+msgstr "Âge : tous"
+
+msgid "join.filter_skin_all"
+msgstr "Teint : tous"
+
+msgid "join.gallery_empty"
+msgstr "Aucun avatar ne correspond à ces filtres."
+
+msgid "join.tab_skin"
+msgstr "Peau"
+
+msgid "join.tab_hair"
+msgstr "Cheveux"
+
+msgid "join.tab_accessory"
+msgstr "Accessoire"
+
+msgid "join.btn_join"
+msgstr "Rejoindre la partie !"
+
+msgid "join.btn_joining"
+msgstr "Inscription..."
+
+msgid "join.footnote"
+msgstr "En rejoignant la partie, vous acceptez les règles du jeu."
+
+msgid "join.done_title_generic"
+msgstr "C'est bon !"
+
+msgid "join.done_title"
+msgstr "Bienvenue, {name} !"
+
+msgid "join.done_body"
+msgstr "Vous êtes inscrit·e. Attendez que l'animateur démarre la partie sur son écran."
+
+msgid "join.btn_go_to_space"
+msgstr "Accéder à mon espace"
+
+msgid "join.btn_go_to_space_countdown"
+msgstr "Patientez... {n}s"
+
+msgid "join.https_warning_note"
+msgstr "Un avertissement de sécurité peut apparaître à la première visite (certificat local, normal) : appuyez sur \"Paramètres avancés\" puis \"Continuer\"."
+
+msgid "join.subtitle_step2"
+msgstr "Créez votre avatar"
+
+msgid "join.subtitle_done"
+msgstr "Inscription réussie"
+
+msgid "join.subtitle_already_joined"
+msgstr "Vous êtes déjà inscrit·e"
+
+msgid "join.subtitle_invalid_link"
+msgstr "Lien invalide"
+
+msgid "join.subtitle_not_found"
+msgstr "Partie introuvable"
+
+msgid "join.subtitle_join_named"
+msgstr "Rejoindre : {name}"
+
+msgid "join.generic_error"
+msgstr "Erreur {status}"
+
+msgid "join.join_failed_prefix"
+msgstr "Impossible de rejoindre la partie : "
+
+# ---- Teintes de peau (catalogue avatars) ----
+msgid "catalog.skin.claire"
+msgstr "Claire"
+
+msgid "catalog.skin.mate"
+msgstr "Mate"
+
+msgid "catalog.skin.foncee"
+msgstr "Foncée"
+
+# ============ Écran mobile "Ma partie" (player-view.html) ============
+msgid "playerView.subtitle"
+msgstr "Votre partie"
+
+msgid "playerView.error_invalid_link"
+msgstr "⚠️ Lien invalide ou expiré. Redemandez un lien à jour à l'animateur."
+
+msgid "playerView.footnote"
+msgstr "Cette page se rafraîchit automatiquement. Gardez ce lien pour toute la partie."
+
+msgid "playerView.status_active"
+msgstr "En jeu"
+
+msgid "playerView.status_inactive"
+msgstr "En attente / hors jeu"
+
+msgid "playerView.status_quit_still_receiving_du"
+msgstr "Sorti — vous continuez de toucher le Dividende Universel"
+
+msgid "playerView.goods_count"
+msgstr "{n} biens"
+
+msgid "playerView.current_credit"
+msgstr "Crédit en cours : {debt} (intérêts : {interest})"
+
+msgid "playerView.home_credit_count_line"
+msgstr "{n} crédit en cours"
+
+msgid "playerView.home_credit_remaining_line"
+msgstr "Reste à rembourser : {principal} (principal) + {interest} (intérêt)"
+
+# ============ Étape 3 : hub d'échange (vendre / scanner un QR) ============
+msgid "trade.btn_sell"
+msgstr "Vendre une carte"
+
+msgid "trade.btn_scan"
+msgstr "Scanner un achat"
+
+msgid "trade.btn_back"
+msgstr "← Retour"
+
+msgid "trade.btn_back_to_hub"
+msgstr "Retour"
+
+msgid "trade.btn_cancel"
+msgstr "Annuler"
+
+msgid "trade.sell_pick_title"
+msgstr "Quelle carte vendez-vous ?"
+
+msgid "trade.sell_price_title"
+msgstr "Fixez le prix"
+
+msgid "trade.sell_no_owned_cards"
+msgstr "Vous n'avez plus aucune carte à vendre pour le moment."
+
+msgid "trade.coin_weak"
+msgstr "Jetons faibles"
+
+msgid "trade.coin_medium"
+msgstr "Jetons moyens"
+
+msgid "trade.coin_strong"
+msgstr "Jetons forts"
+
+# ============ Décomposition en jetons physiques (31/08/2026) ============
+msgid "trade.coin_weak_short"
+msgstr "faible"
+
+msgid "trade.coin_medium_short"
+msgstr "moyen"
+
+msgid "trade.coin_strong_short"
+msgstr "fort"
+
+msgid "trade.coin_none"
+msgstr "aucun jeton"
+
+msgid "trade.btn_generate_qr"
+msgstr "Générer le QR code"
+
+msgid "trade.btn_regenerate_qr"
+msgstr "Générer un nouveau QR code"
+
+msgid "trade.qr_instructions"
+msgstr "Présentez ce QR code à l'acheteur pour qu'il le scanne."
+
+msgid "trade.qr_expired"
+msgstr "⏱️ Ce QR code a expiré."
+
+msgid "trade.scan_title"
+msgstr "Scannez le QR du vendeur"
+
+msgid "trade.scan_camera_error"
+msgstr "⚠️ Caméra indisponible. Vérifiez les autorisations de votre navigateur."
+
+msgid "trade.confirm_title"
+msgstr "Confirmer l'achat ?"
+
+msgid "trade.btn_confirm_buy"
+msgstr "Confirmer l'achat"
+
+msgid "trade.btn_confirming"
+msgstr "Achat en cours..."
+
+msgid "trade.sold_by"
+msgstr "vendu par {name}"
+
+msgid "trade.price_weak"
+msgstr "{n} jeton(s) faible(s)"
+
+msgid "trade.price_medium"
+msgstr "{n} jeton(s) moyen(s)"
+
+msgid "trade.price_strong"
+msgstr "{n} jeton(s) fort(s)"
+
+msgid "trade.price_free"
+msgstr "Gratuit"
+
+msgid "trade.result_success_title"
+msgstr "Achat réussi !"
+
+msgid "trade.result_success_title_swap"
+msgstr "Échange réussi !"
+
+msgid "trade.result_success_body"
+msgstr "Vous avez acheté : {name}."
+
+# ============ Achat par code (saisie manuelle, repli du scan) ============
+msgid "trade.btn_manual_entry"
+msgstr "Saisir un code"
+
+msgid "trade.btn_switch_to_manual"
+msgstr "Saisir le code à la place"
+
+msgid "trade.manual_entry_title"
+msgstr "Entrez le code du vendeur"
+
+msgid "trade.manual_entry_label"
+msgstr "Code à 6 caractères"
+
+msgid "trade.btn_validate_code"
+msgstr "Valider"
+
+msgid "trade.manual_code_invalid_format"
+msgstr "Ce code doit comporter 6 caractères (lettres et chiffres)."
+
+msgid "trade.manual_code_not_found"
+msgstr "Ce code est invalide, déjà utilisé, ou a expiré."
+
+msgid "trade.manual_code_own_card"
+msgstr "Vous ne pouvez pas acheter votre propre carte."
+
+msgid "trade.result_error_title"
+msgstr "Une erreur est survenue"
+
+# ============ Solde en jetons dérivé (étape 3, hub d'échange) ============
+msgid "trade.balance_label"
+msgstr "Solde"
+
+msgid "trade.balance_label_monetary"
+msgstr "Solde (échanges)"
+
+msgid "trade.balance_value"
+msgstr "{n} jetons"
+
+msgid "trade.btn_cancel_sell"
+msgstr "✕ Annuler la vente"
+
+msgid "trade.balance_row_current"
+msgstr "Votre solde actuel"
+
+msgid "trade.balance_row_to_pay"
+msgstr "Montant à payer"
+
+msgid "trade.balance_row_after"
+msgstr "Nouveau solde"
+
+msgid "trade.result_success_body_balance"
+msgstr "Vous avez acheté : {name}. Nouveau solde : {balance} jetons."
+
+# ============ Étape 3 : historique des échanges par QR (vue partie) ============
+msgid "game.transactions_title"
+msgstr "Échanges par QR code"
+
+msgid "game.transactions_toggle_btn"
+msgstr "📊 Afficher"
+
+msgid "game.transactions_toggle_btn_hide"
+msgstr "📊 Masquer"
+
+msgid "game.transactions_load_error"
+msgstr "Impossible de charger l'historique des échanges."
+
+msgid "game.transactions_empty"
+msgstr "Aucun échange par QR code pour l'instant sur cette partie."
+
+msgid "game.transactions_summary"
+msgstr "{count} échange(s) au total, pour un volume cumulé de {volume} jetons."
+
+msgid "game.transactions_col_player"
+msgstr "Joueur"
+
+msgid "game.transactions_col_sells"
+msgstr "Ventes"
+
+msgid "game.transactions_col_buys"
+msgstr "Achats"
+
+msgid "game.transactions_col_sell_volume"
+msgstr "Volume vendu"
+
+msgid "game.transactions_col_buy_volume"
+msgstr "Volume acheté"
+
+msgid "game.transactions_col_top_partner"
+msgstr "Partenaire principal"
+
+msgid "game.transactions_turn_label"
+msgstr "tour {n}"
+
+msgid "game.transactions_amount"
+msgstr "{n} jetons"
+
+msgid "playerView.transactions_amount_monetary"
+msgstr "{n} unités monétaires"
+
+# ============ Étape 3, troc : échange carte-contre-carte par QR ============
+msgid "trade.sell_goods_title"
+msgstr "Proposez un échange"
+
+msgid "trade.goods_wanted_weak"
+msgstr "Cartes faibles voulues"
+
+msgid "trade.goods_wanted_medium"
+msgstr "Cartes moyennes voulues"
+
+msgid "trade.goods_wanted_strong"
+msgstr "Cartes fortes voulues"
+
+msgid "trade.goods_wanted_weak_amount"
+msgstr "{n} carte(s) faible(s)"
+
+msgid "trade.goods_wanted_medium_amount"
+msgstr "{n} carte(s) moyenne(s)"
+
+msgid "trade.goods_wanted_strong_amount"
+msgstr "{n} carte(s) forte(s)"
+
+msgid "trade.you_will_give"
+msgstr "Vous donnerez : {goods}"
+
+msgid "trade.result_success_body_goods"
+msgstr "Échange effectué : {name}."
+
+# ============ Étape 3 : navigation hub (Mes cartes/Classement/Historique) ============
+msgid "playerView.nav_my_cards"
+msgstr "Mes cartes"
+
+msgid "playerView.nav_leaderboard"
+msgstr "Classement"
+
+msgid "playerView.nav_history"
+msgstr "Historique"
+
+msgid "playerView.my_cards_note"
+msgstr "Cartes acquises par échange smartphone depuis cette partie."
+
+msgid "playerView.my_cards_empty"
+msgstr "Vous n'avez encore acquis aucune carte par échange."
+
+msgid "playerView.leaderboard_empty"
+msgstr "Aucun joueur actif pour l'instant."
+
+msgid "playerView.leaderboard_value_coins"
+msgstr "Classement par jetons issus des échanges smartphone."
+
+msgid "playerView.leaderboard_value_goods"
+msgstr "Classement par valeur des biens détenus."
+
+msgid "playerView.history_empty"
+msgstr "Aucun échange pour l'instant."
+
+msgid "playerView.history_goods_amount_short"
+msgstr "{n} carte(s)"
+
+msgid "playerView.history_sold_to"
+msgstr "Vendu à {name}"
+
+msgid "playerView.history_bought_from"
+msgstr "Acheté à {name}"
+
+msgid "playerView.history_swapped_with"
+msgstr "Échangé avec {name} : {given} → {received}"
+
+# ============ Refonte du hub (30/08/2026) : barre de navigation basse ============
+msgid "playerView.nav_home"
+msgstr "Accueil"
+
+msgid "playerView.nav_cards_short"
+msgstr "Cartes"
+
+msgid "playerView.nav_stats_short"
+msgstr "Stats"
+
+msgid "playerView.nav_profile_short"
+msgstr "Profil"
+
+msgid "playerView.stat_unit_coins"
+msgstr "jetons"
+
+msgid "playerView.stat_unit_monetary"
+msgstr "unités monétaires"
+
+msgid "playerView.balance_monetary_equiv"
+msgstr "soit {n} unités monétaires"
+
+msgid "playerView.stat_coins_monetary_equiv"
+msgstr "soit {n} unités monétaires"
+
+msgid "playerView.stat_cards_in_hand"
+msgstr "Cartes en main"
+
+msgid "trade.btn_scan_short"
+msgstr "Scanner"
+
+msgid "trade.btn_manual_entry_short"
+msgstr "Code"
+
+# ============ Refonte du 30/08/2026 (v2) : nouvel ecran Profil/Tableau de bord/Cartes ============
+msgid "playerView.credit_request_btn"
+msgstr "🏦 Demander un crédit"
+
+msgid "playerView.credit_request_title"
+msgstr "Demander un crédit"
+
+msgid "playerView.evolution_label"
+msgstr "Évolution"
+
+msgid "playerView.evolution_period"
+msgstr "ce tour"
+
+msgid "playerView.last_activity_label"
+msgstr "Dernière activité"
+
+msgid "playerView.leaderboard_you"
+msgstr "vous"
+
+msgid "playerView.my_stats_title"
+msgstr "Mes statistiques"
+
+msgid "playerView.stat_buys"
+msgstr "achats"
+
+msgid "playerView.stat_sells"
+msgstr "ventes"
+
+msgid "playerView.stat_cards_short"
+msgstr "cartes"
+
+msgid "playerView.time_just_now"
+msgstr "à l'instant"
+
+msgid "playerView.time_minutes_ago"
+msgstr "il y a {n} min"
+
+msgid "playerView.time_hours_ago"
+msgstr "il y a {n} h"
+
+msgid "playerView.cards_view_label"
+msgstr "Vue"
+
+msgid "playerView.sort_by_category"
+msgstr "Par catégorie"
+
+msgid "playerView.sort_by_value"
+msgstr "Par valeur"
+
+msgid "playerView.sort_by_quantity"
+msgstr "Par quantité"
+
+msgid "playerView.activity_sold_to"
+msgstr "Vous avez vendu {card} à {name} pour {amount}."
+
+msgid "playerView.activity_bought_from"
+msgstr "Vous avez acheté {card} à {name} pour {amount}."
+
+msgid "playerView.activity_swapped_with"
+msgstr "Vous avez échangé {given} contre {received} avec {name}."
+
+# ============ Modal carte agrandie + retournement 3D (30/08/2026) ============
+msgid "playerView.card_modal_swipe_hint"
+msgstr "Glissez horizontalement pour retourner la carte"
+
+# ============ Scanner plein ecran (30/08/2026) ============
+msgid "trade.btn_switch_to_manual_short"
+msgstr "Saisir le code"
+
+msgid "trade.scan_instruction"
+msgstr "Placez le code dans le cadre pour scanner automatiquement"
+
+
+# ============ Demande de credit (fonction manquante corrigee le 30/08/2026) ============
+msgid "playerView.credit_request_amount_label"
+msgstr "Montant souhaité"
+
+msgid "playerView.credit_request_submit"
+msgstr "Envoyer la demande"
+
+msgid "playerView.credit_request_invalid_amount"
+msgstr "Indiquez un montant supérieur à zéro."
+
+msgid "playerView.credit_request_status_pending"
+msgstr "En attente de validation par l'animateur"
+
+msgid "playerView.credit_request_status_approved"
+msgstr "Accordé ✓"
+
+msgid "playerView.credit_request_status_declined"
+msgstr "Refusé"
+
+msgid "playerView.credit_request_summary"
+msgstr "Demande de {amount} jetons"
+
+msgid "playerView.credit_request_new"
+msgstr "Faire une nouvelle demande"
+
+# ============ Règles du crédit par smartphone (20/10/2026, PDF "Retours - 20261020") ============
+msgid "playerView.credit_request_already_indebted"
+msgstr "Vous avez déjà une dette en cours. Pour un crédit supplémentaire, adressez-vous directement à l'animateur."
+
+msgid "playerView.credit_request_approved_toast"
+msgstr "Crédit accordé"
+
+msgid "playerView.credit_request_declined_toast"
+msgstr "Crédit refusé"
+
+# ============ Panneau animateur "Demandes de credit" (fil manquant corrige le 10/10/2026) ============
+# Bug trouve pendant la campagne de test dette+smartphone demandee par
+# l'utilisateur : le joueur pouvait bien ENVOYER une demande (voir les cles
+# playerView.credit_request_* ci-dessus, deja fonctionnelles), mais rien cote
+# animateur ne l'affichait ni ne permettait de l'accepter/refuser - voir
+# creditRequestsPanelCard dans index.html pour le detail complet.
+msgid "game.credit_requests_title"
+msgstr "Demandes de crédit"
+
+msgid "game.credit_requests_empty"
+msgstr "Aucune demande en attente."
+
+msgid "game.credit_requests_amount_meta"
+msgstr "demande {amount} jetons"
+
+msgid "game.credit_requests_approve_btn"
+msgstr "✓ Accorder"
+
+msgid "game.credit_requests_decline_btn"
+msgstr "✕ Refuser"
+
+# ============ Ecran de resultat refonte + notification de vente (31/08/2026) ============
+msgid "trade.new_balance_label"
+msgstr "Nouveau solde"
+
+msgid "trade.result_sale_success_title"
+msgstr "Vente réussie !"
+
+msgid "trade.result_success_body_sold"
+msgstr "Vous avez vendu {name} à {buyer}."
+
+# ============ Blocage des echanges pendant la pause du minuteur (31/08/2026) ============
+msgid "trade.trading_paused"
+msgstr "Les échanges sont actuellement en pause. Attendez la reprise du tour."
+
+# ============ Traçabilité des carrés dans l'historique joueur (31/08/2026) ============
+msgid "playerView.history_square_title"
+msgstr "Carré encaissé"
+
+msgid "playerView.history_square_detail"
+msgstr "4× {cashed} → 1× {promoted}"
+
+msgid "playerView.history_square_breakthrough"
+msgstr "Rupture technologique"
+
+msgid "playerView.history_square_revolution"
+msgstr "Révolution n°{n} : les valeurs ont tourné"
+
+# ============ Carrés dans le panneau echanges animateur (31/08/2026) ============
+msgid "game.squares_section_title"
+msgstr "Carrés encaissés ({count})"
+
+msgid "game.squares_detail"
+msgstr "4× {cashed} → 1× {promoted}"
+
+msgid "game.squares_breakthrough"
+msgstr "Rupture technologique"
+
+msgid "game.squares_revolution"
+msgstr "Révolution n°{n} : les valeurs ont tourné"
+
+# ============ Regroupement par valeur dans Mes cartes (31/08/2026) ============
+msgid "playerView.cards_group_value_title"
+msgstr "Cartes de valeur {level}"
+
+# ============ Animation "Carré encaissé" (31/08/2026) ============
+msgid "playerView.square_anim_title"
+msgstr "Carré encaissé ! 🎉"
+
+# ============ Rotation des valeurs / "révolution économique" (22/09/2026) ============
+msgid "playerView.square_anim_title_revolution"
+msgstr "RÉVOLUTION ! 🔄"
+
+msgid "playerView.square_anim_detail"
+msgstr "4× {cashed} échangées contre 1× {promoted}"
+
+msgid "playerView.revolution_toast"
+msgstr "🔄 Révolution ! Les valeurs des cartes viennent de tourner."
+
+msgid "game.toast_revolution"
+msgstr "🔄 Révolution n°{n} : les valeurs des cartes viennent de tourner."
+
+# ============ Animation "Mort du joueur" (26/09/2026) ============
+msgid "playerView.death_anim_title"
+msgstr "Mort du joueur"
+
+# ============ Animation "Renaissance !" (27/09/2026) ============
+msgid "playerView.rebirth_anim_title"
+msgstr "Renaissance !"
+
+# ============ Animation "Commencez !" (début de tour, 10/10/2026) ============
+msgid "playerView.turnstart_anim_title"
+msgstr "Commencez !"
+
+# ============ Animation "Stop !" (fin de tour, 10/10/2026) ============
+msgid "playerView.turnend_anim_title"
+msgstr "Stop !"
+
+# ============ Animation "Prison !" (11/10/2026, dette+smartphone) ============
+msgid "playerView.prison_anim_title"
+msgstr "Prison !"
+
+# ============ Infobulles temporaires (02/09/2026) ============
+msgid "trade.insufficient_balance_toast"
+msgstr "Vous n'avez pas assez d'unités monétaires"
+
+msgid "playerView.turn_ended_toast"
+msgstr "Fin du tour"
+
+# ============ Infobulle debut de tour (05/09/2026) ============
+msgid "playerView.turn_started_toast"
+msgstr "Nouveau tour"
+
+# ============ Carres escamotes (file d'attente saturee, 06/09/2026) ============
+msgid "playerView.square_anim_skipped"
+msgstr "(+{count} autre(s) carré(s) encaissé(s) entre-temps)"
+
+# ============ Infobulle pause (distincte de fin de tour, 07/09/2026) ============
+msgid "playerView.turn_paused_toast"
+msgstr "Pause"
+
+# ============ Rendu de monnaie impossible (07/09/2026) ============
+msgid "trade.cannot_make_change_toast"
+msgstr "Impossible de rendre la monnaie"
+
+# ============ Champ jetons unique (08/09/2026) ============
+msgid "wiz.field_tokens_simple"
+msgstr "Jetons"
+
+# ============ Variante monnaie libre + smartphone (13/09/2026) ============
+msgid "wiz.field_monetary_units_simple"
+msgstr "Unités monétaires"
+
+# ============ Panneau de diagnostic smartphone (09/09/2026) ============
+msgid "playerView.debug_log_title"
+msgstr "Journal de diagnostic"
+
+msgid "playerView.debug_log_copy"
+msgstr "Copier"
+
+# ============ Troc + smartphone : échange direct carte-contre-carte (18/09/2026) ============
+msgid "trade.btn_swap"
+msgstr "🔄 Échanger"
+
+msgid "trade.swap_select_own_card_first"
+msgstr "Sélectionnez d'abord votre propre carte à échanger."
+
+msgid "trade.you_will_receive"
+msgstr "Vous recevrez cette carte :"
+
+msgid "trade.you_will_give_card"
+msgstr "Vous donnerez cette carte :"
+
+msgid "trade.result_success_body_swap"
+msgstr "Échange effectué : {received} contre {given}."
+
+msgid "trade.swap_refused_toast"
+msgstr "Échange refusé"
+
+# ============ Troc + smartphone : titre/bouton dédiés "échange" (18/09/2026) ============
+msgid "trade.confirm_title_swap"
+msgstr "Confirmer l'échange ?"
+
+msgid "trade.btn_confirm_swap"
+msgstr "Confirmer l'échange"
+
+msgid "trade.btn_confirming_swap"
+msgstr "Échange en cours..."
+
+# ============ Résumé des échanges, troc + smartphone (18/09/2026) ============
+msgid "game.transactions_summary_troc"
+msgstr "{count} échange(s) au total."
+
+# ============ Vue "Documentation" intégrée (index.html), rendue multilingue le 18/09/2026 ============
+msgid "docs.title"
+msgstr "Documentation"
+
+msgid "docs.concept_title"
+msgstr "Le concept en une phrase"
+
+msgid "docs.concept_body"
+msgstr "Ğeconomicus est un jeu de société pédagogique qui fait vivre à ses joueurs, en quelques dizaines de minutes, l'équivalent d'une vie économique entière (environ 80 ans), une fois avec un système de <strong>monnaie dette</strong> (comme la monnaie qui domine aujourd'hui la plupart des économies), une fois avec un système de <strong>monnaie libre</strong> (fondé sur la Théorie Relative de la Monnaie), afin de pouvoir comparer concrètement les effets de chacun sur les échanges et les inégalités entre joueurs."
+
+msgid "docs.debt_title"
+msgstr "🏦 Monnaie dette"
+
+msgid "docs.debt_body"
+msgstr "C'est <strong>la banque</strong> qui crée la monnaie, en l'octroyant sous forme de <strong>crédits</strong> que les emprunteurs doivent ensuite rembourser <strong>avec intérêts</strong>. C'est le fonctionnement dominant des systèmes monétaires actuels dans la plupart des économies contemporaines."
+
+msgid "docs.libre_title"
+msgstr "🌱 Monnaie libre"
+
+msgid "docs.libre_body"
+msgstr "La monnaie est créée symétriquement par chaque participant selon les règles de la <strong>Théorie Relative de la Monnaie (TRM)</strong> de Stéphane Laborde : chaque joueur reçoit un <strong>Dividende Universel</strong> régulier, sans dette ni intérêt à rembourser. C'est le principe derrière la monnaie <strong>June (Ğ1)</strong>."
+
+msgid "docs.flow_title"
+msgstr "Déroulement d'une partie"
+
+msgid "docs.flow_item1"
+msgstr "Des <strong>cartes valeurs</strong> représentent des biens/services, que les joueurs échangent entre eux contre des <strong>jetons</strong> représentant l'unité monétaire de la partie."
+
+msgid "docs.flow_item2"
+msgstr "La partie se déroule en <strong>tours</strong> de quelques minutes chacun. Un tour représente une tranche de la vie économique d'un joueur."
+
+msgid "docs.flow_item3"
+msgstr "À chaque tour, un ou plusieurs joueurs <strong>meurent</strong> aléatoirement, puis <strong>renaissent</strong> au tour suivant en repartant à zéro."
+
+msgid "docs.flow_item4"
+msgstr "Tous les échanges et événements sont enregistrés en temps réel par l'animateur, pour pouvoir ensuite comparer objectivement ce qui s'est passé."
+
+msgid "docs.flow_item5"
+msgstr "En fin de partie, on compare la partie \"monnaie dette\" et la partie \"monnaie libre\" — idéalement jouées avec les mêmes joueurs — via courbes et histogrammes de répartition des richesses."
+
+msgid "docs.full_page_title"
+msgstr "Page complète (consultable hors connexion)"
+
+msgid "docs.full_rules_link"
+msgstr "📄 Ouvrir la page complète \"Règles du jeu\" (nouvel onglet)"
+
+msgid "docs.stats_doc_link"
+msgstr "📄 Comprendre les statistiques de fin de partie (seuil de pauvreté, indice de Gini...)"
+
+msgid "docs.further_title"
+msgstr "Pour aller plus loin"
+
+msgid "docs.further_badge"
+msgstr "connexion internet requise"
+
+msgid "docs.further_link_rules"
+msgstr "📖 Règles officielles complètes du jeu Ğeconomicus"
+
+msgid "docs.further_link_trm"
+msgstr "📖 Théorie Relative de la Monnaie (TRM) — Stéphane Laborde"
+
+msgid "docs.further_link_modules"
+msgstr "📖 Modules d'approfondissement de la TRM (Galilée et autres)"
+
+msgid "docs.further_link_original"
+msgstr "💻 Projet original de l'outil d'animation (jytou)"
+
+msgid "docs.further_link_eurostat"
+msgstr "📖 Eurostat — base de données revenus et conditions de vie"
+
+msgid "docs.further_link_inequality"
+msgstr "📖 La pauvreté en Europe — Observatoire des inégalités"
+
+msgid "docs.further_link_gini_wiki"
+msgstr "📖 Coefficient de Gini — Wikipédia"
+
+msgid "docs.further_link_gini_def"
+msgstr "📖 Indice de Gini — définition INSEE"
+
+msgid "docs.further_link_gini_data"
+msgstr "📖 Indice de Gini — données et statistiques INSEE"
+
+msgid "docs.offline_title"
+msgstr "Archive locale (consultable hors connexion)"
+
+msgid "docs.offline_checking"
+msgstr "Vérification de la présence du PDF local..."
+
+msgid "docs.offline_drees_link"
+msgstr "📄 DREES (2025) — Personnes pauvres et modestes en Europe : qui sont-elles ? (source des seuils de pauvreté/condition modeste utilisés dans l'application)"
+
+msgid "docs.offline_pdf_open"
+msgstr "📄 Ouvrir le PDF de la TRM (archive locale)"
+
+msgid "docs.offline_pdf_missing_with_readme"
+msgstr "PDF pas encore ajouté localement — voir <code>public/docs-offline/README.md</code> pour l'installer, ou utilisez le lien en ligne ci-dessus."
+
+msgid "docs.offline_pdf_missing_simple"
+msgstr "PDF pas encore ajouté localement."
+
+msgid "auth.login_title"
+msgstr "Connexion animateur"
+
+msgid "auth.login_label"
+msgstr "Identifiant"
+
+msgid "auth.password_label"
+msgstr "Mot de passe"
+
+msgid "auth.login_error"
+msgstr "Identifiant ou mot de passe incorrect."
+
+msgid "auth.login_submit"
+msgstr "Se connecter"
+
+msgid "auth.setup_title"
+msgstr "Bienvenue - créez le premier compte administrateur"
+
+msgid "auth.setup_intro"
+msgstr "Aucun compte n'existe encore sur ce serveur. Ce premier compte aura le rôle administrateur et héritera automatiquement de toutes les parties déjà présentes."
+
+msgid "auth.display_name_label"
+msgstr "Nom affiché"
+
+msgid "auth.setup_submit"
+msgstr "Créer le compte"
+
+msgid "auth.setup_error"
+msgstr "Impossible de créer ce compte (identifiant déjà pris, ou mot de passe trop court)."
+
+msgid "auth.logout_btn"
+msgstr "Se déconnecter"
+
+msgid "settings.animators_title"
+msgstr "Comptes animateurs"
+
+msgid "settings.animators_intro"
+msgstr "Chaque animateur dispose de son propre compte et de ses propres parties. Le rôle \"Administrateur\" donne en plus accès aux réglages partagés par tout le serveur (cette page, les catalogues, les plugins)."
+
+msgid "settings.animators_col_login"
+msgstr "Identifiant"
+
+msgid "settings.animators_col_name"
+msgstr "Nom affiché"
+
+msgid "settings.animators_col_role"
+msgstr "Rôle"
+
+msgid "settings.animators_new_title"
+msgstr "Créer un compte"
+
+msgid "settings.animators_role_animateur"
+msgstr "Animateur"
+
+msgid "settings.animators_role_admin"
+msgstr "Administrateur"
+
+msgid "settings.animators_create_btn"
+msgstr "Créer le compte"
+
+msgid "settings.animators_create_error"
+msgstr "Impossible de créer ce compte (identifiant déjà pris, ou champs invalides)."
+
+msgid "settings.animators_reset_password_btn"
+msgstr "Réinitialiser le mot de passe"
+
+msgid "settings.animators_reset_password_prompt"
+msgstr "Nouveau mot de passe pour {login} :"
+
+msgid "settings.animators_reset_password_done"
+msgstr "Mot de passe réinitialisé."
+
+msgid "settings.game_mode_intro_personal"
+msgstr "Choisissez comment VOUS préférez organiser vos parties par défaut : avec les cartes et jetons physiques habituels, ou avec le smartphone de chaque joueur. Ce choix est personnel, propre à votre compte - il n'affecte pas les autres animateurs."
+
+msgid "settings.language_intro_personal"
+msgstr "Choisissez VOTRE langue préférée pour l'interface animateur. Ce choix est personnel, propre à votre compte - il vous suit si vous vous connectez depuis un autre appareil, et n'affecte pas les autres animateurs."
+
+# ============ "Échange avec la pioche" (18/10/2026) - mécanisme COMMUN aux
+# trois systèmes monétaires smartphone (dette/libre/troc), voir
+# docs/14-reflexion-echange-pioche.md et PileExchangeEvent.java. Les
+# messages de refus (ex. "Vous avez déjà échangé...", "Aucune autre
+# carte...") viennent directement du serveur (GameService.exchangeWithPile),
+# jamais traduits ici - même convention que les autres messages d'erreur
+# métier de ce fichier (ex. "Solde insuffisant", "Vente refusée"). ============
+msgid "playerView.pile_exchange_btn"
+msgstr "🔄 Échanger avec la pioche"
+
+msgid "playerView.pile_exchange_used"
+msgstr "Pioche déjà échangée ce tour"
+
+msgid "playerView.pile_exchange_error_generic"
+msgstr "Échange impossible, réessayez."
+
+msgid "playerView.pile_exchange_success"
+msgstr "Échange avec la pioche réussi !"
+
+msgid "playerView.history_pile_exchange_detail"
+msgstr "Pioche : {given} → {received}"
+
+msgid "game.pile_exchanges_section_title"
+msgstr "Échanges avec la pioche ({count})"
+
+msgid "game.pile_exchanges_detail"
+msgstr "Pioche : {given} → {received}"

@@ -15,19 +15,33 @@ d'en comparer concrètement les effets.
 
 - **Trois systèmes d'échange jouables** : monnaie dette, monnaie libre (avec un
   mode "strict TRM" optionnel), et troc — via une architecture à plugins,
-  conçue pour en accueillir d'autres (une monnaie digitale de banque centrale
-  est envisagée pour l'étape 3).
+  conçue pour en accueillir d'autres.
+- **Jeu sur smartphone** (en plus du mode classique animateur-seul, au choix
+  dans les réglages) pour les trois systèmes : chaque joueur a son téléphone,
+  ses cartes/jetons réels sont suivis avec précision, une même pioche/
+  mécanique de carré partagée par les trois systèmes. La monnaie libre suit
+  un Dividende Universel calculé selon la vraie formule de la Théorie
+  Relative de la Monnaie ; la dette collecte ses crédits/remboursements
+  directement sur le téléphone du joueur ; le troc propose un échange direct
+  carte-contre-carte par QR code (même valeur, réciprocité vérifiée).
 - **Assistant d'entre-deux-tours** qui guide l'animateur pas à pas (gestion des
   crédits, morts/renaissances, distribution du DU, contrôles de cohérence en
-  temps réel).
+  temps réel), avec des champs préremplis depuis le vrai solde/inventaire du
+  téléphone en mode smartphone.
 - **Statistiques complètes** : histogrammes de richesse, historique de la masse
   monétaire, comparaison entre parties, export JSON.
 - **Multilingue** (français/anglais intégrés), avec import/export de langues
   personnalisées depuis l'interface.
 - **Sauvegarde et export** : sauvegarde complète de la base, export d'une
   partie individuelle.
-- **Protection optionnelle par code** : code PIN par partie pour l'animateur,
-  jeton d'accès individuel par joueur — désactivée par défaut.
+- **Comptes animateurs multi-session** : chaque animateur a son propre compte
+  (identifiant + mot de passe) et ne voit/gère que ses propres parties ; un
+  rôle ADMIN gère les réglages partagés du serveur (catalogues, plugins,
+  langues, comptes) — pose les bases d'un serveur partagé par plusieurs
+  animateurs indépendants, au-delà d'un simple poste local.
+- **Protection optionnelle par code** : code PIN par partie pour l'animateur
+  (en plus du compte ci-dessus, pour partager une partie précise sans exposer
+  les autres), jeton d'accès individuel par joueur — désactivée par défaut.
 - **Suite de tests automatisés** sur la logique métier des trois systèmes.
 
 ## Origine de ce projet
@@ -90,7 +104,9 @@ sur la page **[Releases](https://github.com/christian-michel/jegeco/releases)** 
 | **[docs/10-etape-plugins-troc.md](docs/10-etape-plugins-troc.md)** | Le troc comme premier plugin tiers : conception et règles |
 | **[docs/11-plugin-api-contrat.md](docs/11-plugin-api-contrat.md)** | Le contrat d'API que doit respecter un plugin de système d'échange |
 | **[docs/12-guide-creer-systeme-echange.md](docs/12-guide-creer-systeme-echange.md)** | Guide pas à pas pour créer un nouveau système d'échange |
-| **[CAHIER_DES_CHARGES_ETAPE3.md](CAHIER_DES_CHARGES_ETAPE3.md)** | Périmètre et décisions de conception pour l'étape 3 (jeu sur smartphone) |
+| **[docs/13-etape3-etat-et-feuille-de-route.md](docs/13-etape3-etat-et-feuille-de-route.md)** | État d'avancement à jour de l'étape 3 (jeu sur smartphone) et ce qu'il reste à faire |
+| **[CAHIER_DES_CHARGES_ETAPE3.md](CAHIER_DES_CHARGES_ETAPE3.md)** | Vision et périmètre d'origine de l'étape 3 (jeu sur smartphone) |
+| **[CLAUDE.md](CLAUDE.md)** | Conventions condensées à destination d'une session Claude Code |
 
 ## Organisation du code
 
@@ -109,10 +125,26 @@ geco-parent/            (pom.xml racine, multi-module)
 - ✅ **Étape 2** — Interface web moderne, trois systèmes d'échange jouables
   (dette, libre, troc), assistant complet, statistiques, i18n, sauvegarde/
   export, protection par code optionnelle, tests automatisés.
-- 🚧 **Étape 3** (planification en cours) — jeu sur smartphone en complément du
-  mode classique (cartes/jetons physiques), au choix de l'animateur : cartes
-  numériques identifiables, profils et avatars persistants, transactions
-  individuelles entre joueurs, statistiques plus fines (module Galilée).
+- 🚧 **Étape 3** (en cours, cœur fonctionnel construit) — jeu sur smartphone
+  en complément du mode classique (cartes/jetons physiques), au choix de
+  l'animateur. Les trois systèmes d'échange sont désormais jouables sur
+  smartphone : cartes numériques identifiables et pioche partagée, profils
+  et avatars, transactions individuelles entre joueurs (achat par QR en
+  dette/libre, échange direct carte-contre-carte en troc), gestion complète
+  des crédits en dette, calcul du DU conforme à la Théorie Relative de la
+  Monnaie en libre. **Comptes animateurs multi-session, PIN par partie,
+  isolation WebSocket par partie et limitation de débit** sont également en
+  place — la sécurité applicative pour un hébergement au-delà d'un simple
+  réseau local d'atelier est posée, mais un vrai déploiement accessible
+  depuis internet demande encore un empaquetage dédié (Docker + reverse
+  proxy Caddy pour un certificat TLS reconnu — le certificat auto-signé
+  actuel ne convient qu'au réseau local) et une relecture des choix faits
+  pour un usage LAN (sessions en mémoire sans expiration, dimensionnement du
+  hachage de mot de passe). Reste aussi à faire : écran animateur dédié pour
+  traiter les demandes de crédit, statistiques plus fines (module Galilée) —
+  voir
+  **[docs/13-etape3-etat-et-feuille-de-route.md](docs/13-etape3-etat-et-feuille-de-route.md)**
+  pour l'état d'avancement détaillé et à jour.
 
 Voir **[CAHIER_DES_CHARGES_ETAPE3.md](CAHIER_DES_CHARGES_ETAPE3.md)** pour le
 détail complet de cette feuille de route.

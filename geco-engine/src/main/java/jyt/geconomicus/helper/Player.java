@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.TableGenerator;
 import jakarta.xml.bind.annotation.XmlID;
@@ -50,6 +51,43 @@ public class Player implements Serializable
 
 	// True if the player is active in the game (has joined and did not quit), false otherwise.
 	private boolean active;
+	// Décision utilisateur (04/10/2026, suite à la limite documentée dans
+	// Event.java) : un joueur qui QUITTE en cours de partie libre+strict
+	// TRM+smartphone continue de toucher son Dividende Universel à chaque
+	// tour comme s'il jouait encore - ce champ distingue ce cas précis d'un
+	// simple `active=false` (qui, lui, reste inchangé : ce joueur ne peut
+	// plus échanger de carte ni mourir, et ne reçoit plus jamais de carte -
+	// voir GameService.recordEvent, le retour à la pioche de son inventaire
+	// au moment même de son abandon). Jamais vrai en dehors de ce cas précis
+	// (voir Event.java, cas QUIT) : toujours faux pour la monnaie dette/le
+	// troc, pour un abandon en mode classique (sans smartphone) ou en
+	// monnaie libre sans le réglage strict TRM. Permet de CONTINUER à
+	// compter ce joueur comme "vivant" partout où la masse monétaire/le DU
+	// se calculent à partir des joueurs (Game.computeMoneyMassFromActive
+	// PlayersJetons, Game.computeCurrentDU) sans jamais le réactiver pour le
+	// reste (transactions, mort, pioche) - élimine au passage, comme effet
+	// de bord naturel, le bug où l'argent d'un joueur sorti disparaissait
+	// silencieusement de la masse au tour suivant (même incohérence entre
+	// "compté une fois" et "exclu ensuite" qui causait ce bug).
+	private boolean quit;
+	// Dette+smartphone uniquement (11/10/2026, demande utilisateur : animation
+	// "Prison !" plein écran, modélisée sur mort/renaissance) : numéro du tour
+	// pour lequel ce joueur est en prison (null = pas en prison). Posé à
+	// game.getTurnNumber()+1 au moment où l'événement PRISON est appliqué (voir
+	// Event.applyEvent, cas PRISON) - le tour en cours à cet instant précis est
+	// encore l'ANCIEN tour (l'événement TURN qui l'incrémente n'arrive qu'à la
+	// toute fin de l'assistant de fin de tour), donc +1 cible bien le PROCHAIN
+	// tour, celui pendant lequel le joueur doit rester bloqué. "En prison POUR
+	// le tour N" se déduit ensuite par simple comparaison (prisonUntilTurn ==
+	// game.getTurnNumber()) côté DTO - jamais un booléen à remettre à jour
+	// explicitement à chaque tour (même philosophie que Player.quit/isActive :
+	// un état dérivé, recalculable à tout moment, plutôt qu'un drapeau à faire
+	// vivre manuellement). Remis à null explicitement à l'annonce "fin de tour"
+	// (voir GameService, nouvelle route /turn/announce-end) pour que l'état ne
+	// reste jamais "vrai" ne serait-ce que le temps de l'entre-deux-tours
+	// suivant, où la comparaison ci-dessus resterait sinon encore vraie jusqu'au
+	// prochain TURN.
+	private Integer prisonUntilTurn;
 	// The current debt of the player towards the bank
 	private int curDebt;
 	// The current interest owed by the player towards the bank. Note that we could easily
@@ -66,7 +104,122 @@ public class Player implements Serializable
 	// utilisateur : uniquement des transactions d'échange - jamais de don sans
 	// contrepartie, jamais de monnaie ni de jeton (les échanges de service et le
 	// temps de vie ont été retirés après un premier essai).
+	//
+	// Reste un simple TOTAL affiché tel quel (nombre d'objets en main, toutes
+	// valeurs confondues) - depuis le 28/08/2026 (retour utilisateur : "il faut
+	// reprendre le système de valeur 4x pour que les joueurs cherchent encore à
+	// faire des carrés"), la RICHESSE, elle, ne se calcule plus à partir de ce
+	// total mais des trois champs par niveau ci-dessous (voir
+	// StatsService.computeGain, cas MONEY_TROC) - un carré (4 objets d'un niveau
+	// donné) reconstitué en 1 objet du niveau supérieur ne change donc plus la
+	// richesse du joueur (4×1 = 1×4), contrairement à avant où "un objet compte
+	// pour 1 quel que soit son niveau" retirait tout intérêt économique au
+	// carré. goodsCount reste maintenu en parallèle (toujours = weakGoods +
+	// mediumGoods + strongGoods) uniquement pour ne rien casser côté affichage
+	// (tableau de bord, graphique de répartition...), qui n'a besoin que du
+	// total, jamais du détail par niveau.
 	private int goodsCount;
+	private int weakGoods;
+	private int mediumGoods;
+	private int strongGoods;
+
+	// Étape 3, monnaie libre, mode smartphone : cartes de valeur faible reçues
+	// à la mise en place (voir GameService.dealStartingHandsForLibreIfNeeded)
+	// - JSON {cardTypeId: quantité}, typiquement 4 cartes au total réparties
+	// sur 1 à 4 modèles différents. Sert de POINT DE DÉPART pour
+	// GameService.computePlayerCardInventory (avant, cet inventaire partait
+	// toujours de zéro, ignorant la distribution initiale - voir le document
+	// de cadrage du 28/08/2026). Nullable : reste à null tant que la mise en
+	// place n'a pas eu lieu pour ce joueur (partie classique, monnaie
+	// différente de la libre, ou joueur inscrit après le début du premier
+	// tour) - sert aussi de marqueur "a déjà reçu sa dotation de départ"
+	// pour les jetons (toujours 1 faible + 1 moyen + 1 fort, une constante,
+	// jamais stockée séparément).
+	@Lob
+	private String startingCardsJson;
+
+	// Étape 3, monnaie libre, mode smartphone : horodatage de la dernière
+	// mort/renaissance de ce joueur (remonté par l'utilisateur, 05/09/2026 :
+	// "il doit perdre ses cartes lorsqu'il meurt. Et il renaît avec une
+	// nouvelle pioche de 4 cartes, comme au tout début du jeu") - startingCardsJson
+	// ci-dessus est alors REMPLACÉ par cette nouvelle donne de 4 cartes, et
+	// GameService.computePlayerCardInventory ignore désormais tout
+	// Transaction/CardSquareEvent antérieur à cet horodatage (l'ancien
+	// inventaire, d'avant la mort, ne doit plus jamais compter). Nullable :
+	// reste à null tant que ce joueur n'est jamais mort (tout l'historique
+	// compte alors, comportement inchangé par rapport à avant ce correctif).
+	private java.util.Date cardInventoryResetAt;
+
+	public java.util.Date getCardInventoryResetAt()
+	{
+		return cardInventoryResetAt;
+	}
+
+	public void setCardInventoryResetAt(final java.util.Date pCardInventoryResetAt)
+	{
+		cardInventoryResetAt = pCardInventoryResetAt;
+	}
+
+	// Étape 3, monnaie libre (et bientôt dette, voir la note d'architecture du
+	// 06/09/2026) : compte RÉEL et MUTABLE de jetons par dénomination -
+	// remonté par l'utilisateur (07/09/2026) : "il faut que chaque jeton en
+	// circulation puisse être traçable et à un seul endroit à la fois."
+	// Remplace l'ancien système (GameService.computeTradeBalance, une simple
+	// VALEUR reconstruite après coup depuis l'historique des transactions,
+	// puis redécomposée en jetons via un algorithme "grosses coupures
+	// d'abord" totalement déconnecté de la réalité physique - deux joueurs
+	// pouvaient ainsi, une fois additionnés, faire apparaître ou disparaître
+	// des jetons qui n'existaient nulle part). Mis à jour directement et
+	// atomiquement à chaque mouvement réel (distribution initiale, DU à
+	// chaque tour, achat/vente) - jamais recalculé après coup à partir d'un
+	// historique. Voir GameService.dealStartingHandsForLibreIfNeeded (mise en
+	// place), GameService.recordEvent (DU, sur un WEALTH_CHECKPOINT/DEATH),
+	// GameService.recordTransaction (achat/vente, qui devient depuis ce
+	// correctif la seule mécanique la mouvant réellement plutôt qu'un simple
+	// contrôle de solde).
+	private int jetonWeak;
+	private int jetonMedium;
+	private int jetonStrong;
+
+	public int getJetonWeak()
+	{
+		return jetonWeak;
+	}
+
+	public void setJetonWeak(final int pJetonWeak)
+	{
+		jetonWeak = pJetonWeak;
+	}
+
+	public int getJetonMedium()
+	{
+		return jetonMedium;
+	}
+
+	public void setJetonMedium(final int pJetonMedium)
+	{
+		jetonMedium = pJetonMedium;
+	}
+
+	public int getJetonStrong()
+	{
+		return jetonStrong;
+	}
+
+	public void setJetonStrong(final int pJetonStrong)
+	{
+		jetonStrong = pJetonStrong;
+	}
+
+	public String getStartingCardsJson()
+	{
+		return startingCardsJson;
+	}
+
+	public void setStartingCardsJson(final String pStartingCardsJson)
+	{
+		startingCardsJson = pStartingCardsJson;
+	}
 
 	// --- Étape 3, Phase B : identité et avatar choisis par le joueur lui-même
 	// lors de l'auto-inscription depuis son smartphone (écran "Créez votre avatar").
@@ -120,8 +273,11 @@ public class Player implements Serializable
 		curInterest = 0;
 		visitedBank = true;
 		// Sans effet pour la monnaie dette/libre (reste à 0, jamais lu) - voir
-		// Game.MONEY_TROC.
+		// Game.MONEY_TROC. Les cartes de départ sont toutes de niveau faible
+		// (convention identique à dette/libre, où la dotation initiale ne
+		// comporte jamais de cartes moyennes/fortes).
 		goodsCount = pGame.getStartingGoods();
+		weakGoods = pGame.getStartingGoods();
 	}
 
 	public String getAvatarConfigJson()
@@ -172,6 +328,26 @@ public class Player implements Serializable
 	public void setActive(boolean pActive)
 	{
 		active = pActive;
+	}
+
+	public boolean isQuit()
+	{
+		return quit;
+	}
+
+	public void setQuit(boolean pQuit)
+	{
+		quit = pQuit;
+	}
+
+	public Integer getPrisonUntilTurn()
+	{
+		return prisonUntilTurn;
+	}
+
+	public void setPrisonUntilTurn(Integer pPrisonUntilTurn)
+	{
+		prisonUntilTurn = pPrisonUntilTurn;
 	}
 
 	public int getCurDebt()
@@ -238,6 +414,36 @@ public class Player implements Serializable
 	public void setGoodsCount(final int pGoodsCount)
 	{
 		goodsCount = pGoodsCount;
+	}
+
+	public int getWeakGoods()
+	{
+		return weakGoods;
+	}
+
+	public void setWeakGoods(final int pWeakGoods)
+	{
+		weakGoods = pWeakGoods;
+	}
+
+	public int getMediumGoods()
+	{
+		return mediumGoods;
+	}
+
+	public void setMediumGoods(final int pMediumGoods)
+	{
+		mediumGoods = pMediumGoods;
+	}
+
+	public int getStrongGoods()
+	{
+		return strongGoods;
+	}
+
+	public void setStrongGoods(final int pStrongGoods)
+	{
+		strongGoods = pStrongGoods;
 	}
 
 	/* (non-Javadoc)
