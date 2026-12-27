@@ -150,7 +150,12 @@ jobs:
           Categories=Game;
           EOF
           cp packaging/icon/icon-128.png "$APPDIR/geconomicus.png"
-          ARCH=x86_64 ./appimagetool "$APPDIR" "Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.AppImage"
+          # --appimage-extract-and-run : appimagetool est lui-même distribué
+          # comme une AppImage, qui a normalement besoin de FUSE pour se
+          # monter - absent des runners GitHub ubuntu-latest (noble). Cette
+          # option contourne le montage FUSE (extraction directe puis
+          # exécution), sans incidence sur l'AppImage PRODUITE en sortie.
+          ARCH=x86_64 ./appimagetool --appimage-extract-and-run "$APPDIR" "Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.AppImage"
           mkdir -p dist-output
           mv Geconomicus-*.AppImage dist-output/
 
