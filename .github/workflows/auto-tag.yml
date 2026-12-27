@@ -7,8 +7,14 @@ name: Auto-tag sur main
 # et publie les 7 paquets. Pas besoin de manipulation manuelle désormais.
 #
 # Pour sauter la release d'un commit donné (ex. changement de doc seul,
-# sans rapport avec le code empaqueté) : inclure "[skip release]" dans le
-# message du commit de merge.
+# sans rapport avec le code empaqueté) : faire commencer la première ligne
+# (le sujet) du commit de merge par ce marqueur littéral entre crochets,
+# jamais mentionné ailleurs dans ce fichier pour ne pas se déclencher par
+# accident sur un commit qui ne fait qu'EXPLIQUER ce mécanisme (piège
+# rencontré : la toute première version de ce fichier vérifiait le message
+# de commit ENTIER, pas seulement son sujet - le commit l'introduisant en
+# expliquait le fonctionnement en toutes lettres dans son corps, et a donc
+# déclenché son propre marqueur de saut par accident).
 on:
   push:
     branches:
@@ -19,15 +25,26 @@ permissions:
 
 jobs:
   auto-tag:
-    if: "!contains(github.event.head_commit.message, '[skip release]')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0  # historique complet requis pour lister tous les tags existants
 
+      - name: Vérifie si cette fusion doit sauter la release
+        id: check
+        run: |
+          SUBJECT=$(git log -1 --pretty=%s)
+          echo "Sujet du commit : $SUBJECT"
+          if [[ "$SUBJECT" == "[skip release]"* ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Calcule le prochain tag (incrément de patch)
         id: next
+        if: steps.check.outputs.skip == 'false'
         run: |
           git fetch --tags --force
           # Dernier tag de version "stable" (vX.Y.Z strict) - ignore
@@ -45,6 +62,7 @@ jobs:
           echo "tag=$NEXT" >> "$GITHUB_OUTPUT"
 
       - name: Crée et pousse le nouveau tag
+        if: steps.check.outputs.skip == 'false'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
