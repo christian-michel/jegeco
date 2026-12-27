@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: write  # nécessaire pour déclencher release.yml via workflow_dispatch
 
 jobs:
   auto-tag:
@@ -68,3 +69,17 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag "${{ steps.next.outputs.tag }}"
           git push origin "${{ steps.next.outputs.tag }}"
+
+      # Un tag poussé avec le GITHUB_TOKEN par défaut (ci-dessus) ne
+      # déclenche PAS le "on: push: tags" de release.yml - protection
+      # anti-boucle infinie de GitHub, qui s'applique à tout push fait avec
+      # ce jeton, quel que soit le workflow. On déclenche donc release.yml
+      # explicitement via workflow_dispatch, avec ref=ce tag précis (c'est
+      # ce ref qui sera réellement compilé/empaqueté, pas la branche main).
+      - name: Déclenche explicitement le workflow Release pour ce tag
+        if: steps.check.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/release.yml/dispatches" \
+            -f "ref=${{ steps.next.outputs.tag }}"

@@ -1,13 +1,21 @@
 name: Release
 
-# Se déclenche uniquement quand un tag "v*" est poussé (ex. v1.0.0, v1.0.0-rc1)
-# - jamais sur un simple push de branche, pour ne pas publier une release à
-#   chaque commit. Créer/pousser un tag :
-#     git tag v1.0.0 && git push origin v1.0.0
+# Se déclenche quand un tag "v*" est poussé AVEC UN COMPTE/JETON RÉEL (ex.
+# manuellement : git tag v1.0.0 && git push origin v1.0.0, ou depuis
+# l'interface GitHub "Draft a new release") - jamais sur un simple push de
+# branche, pour ne pas publier une release à chaque commit.
+#
+# Un tag poussé par un workflow avec le GITHUB_TOKEN par défaut (notre
+# propre .github/workflows/auto-tag.yml) NE déclenche PAS cet événement
+# push - protection anti-boucle infinie, volontaire côté GitHub, qui
+# s'applique à tout push fait avec ce jeton. C'est pourquoi auto-tag.yml
+# déclenche ce workflow explicitement via workflow_dispatch (ci-dessous)
+# plutôt que de compter sur le tag qu'il pousse.
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write  # nécessaire pour que le job "publish" crée la Release et y attache les fichiers
