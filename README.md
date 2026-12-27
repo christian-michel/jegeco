@@ -90,6 +90,7 @@ sur la page **[Releases](https://github.com/christian-michel/jegeco/releases)** 
 | Linux (Debian/Ubuntu) | `.deb` |
 | Linux (Fedora/openSUSE/RHEL) | `.rpm` |
 | Linux (toutes distributions) | `.AppImage` (portable, aucune installation requise) ou `.flatpak` |
+| Java 21 LTS déjà installé (tous systèmes) | `.jar` (`java -jar Geconomicus-*.jar`) - seul format sans JVM embarquée |
 
 👉 **[Dernière version](https://github.com/christian-michel/jegeco/releases/latest)**
 — les versions candidates (ex. `v1.0.0-rc1`) sont marquées comme pré-version.

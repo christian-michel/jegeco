@@ -191,6 +191,23 @@ jobs:
           name: geco-server-jar
           path: geco-server/target/geco-server.jar
 
+      # Paquet supplémentaire, demandé par l'utilisateur en complément des 6
+      # installeurs/paquets natifs ci-dessus : le jar shadé brut, pour qui a
+      # déjà Java installé et préfère `java -jar` sans passer par un
+      # installeur - nom explicite sur le JDK requis (LTS 21), pas de JRE
+      # embarquée contrairement aux autres formats.
+      - name: Prépare le jar comme paquet de release à part (nécessite Java 21 LTS)
+        run: |
+          mkdir -p dist-output-jar
+          cp geco-server/target/geco-server.jar "dist-output-jar/Geconomicus-${{ needs.prepare.outputs.app_version }}-java21-lts.jar"
+
+      - name: Téléverse le jar comme artefact temporaire
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-jar
+          path: dist-output-jar/*
+          if-no-files-found: error
+
   # ------------------------------------------------------------------
   # Flatpak - construit à part de jpackage, via le manifeste dédié
   # flatpak/org.jegeco.Geconomicus.yml (JDK embarqué dans le paquet au
@@ -232,7 +249,7 @@ jobs:
   # "beta" ou "alpha" - publiée directement sinon).
   # ------------------------------------------------------------------
   publish:
-    needs: [prepare, package, flatpak]
+    needs: [prepare, package, build-jar, flatpak]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -267,5 +284,8 @@ jobs:
             - macOS : fichier `.dmg`
             - Linux : fichier `.deb` (Debian/Ubuntu), `.rpm` (Fedora/openSUSE/RHEL),
               `.AppImage` (portable, toutes distributions) et `.flatpak`
+            - Tous systèmes avec **Java 21 LTS déjà installé** : fichier
+              `.jar` (`java -jar Geconomicus-*.jar`) - contrairement aux
+              paquets ci-dessus, ne contient pas sa propre JVM.
 
             Voir le [README](https://github.com/${{ github.repository }}#t%C3%A9l%C3%A9chargements) pour le détail.
