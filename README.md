@@ -80,8 +80,9 @@ java -jar geco-app/target/gecohelper.jar
 
 ## Téléchargements
 
-Pas envie de compiler ? Des paquets prêts à l'emploi sont publiés à chaque version
-sur la page **[Releases](https://github.com/christian-michel/jegeco/releases)** :
+Pas envie de compiler ? Des paquets prêts à l'emploi sont publiés **automatiquement
+à chaque fusion sur `main`** sur la page **[Releases](https://github.com/christian-michel/jegeco/releases)**
+(numéro de version incrémenté tout seul, aucune manipulation manuelle requise) :
 
 | Système | Paquet |
 |---|---|

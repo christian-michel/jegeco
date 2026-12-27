@@ -1,0 +1,52 @@
+name: Auto-tag sur main
+
+# Automatise ce qui était fait à la main jusqu'ici (créer et pousser un tag
+# v*) : à chaque fusion sur main, incrémente automatiquement le numéro de
+# patch (v1.0.3 -> v1.0.4...) et pousse le nouveau tag - ce qui déclenche à
+# son tour le workflow Release (.github/workflows/release.yml), qui compile
+# et publie les 7 paquets. Pas besoin de manipulation manuelle désormais.
+#
+# Pour sauter la release d'un commit donné (ex. changement de doc seul,
+# sans rapport avec le code empaqueté) : inclure "[skip release]" dans le
+# message du commit de merge.
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  auto-tag:
+    if: "!contains(github.event.head_commit.message, '[skip release]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # historique complet requis pour lister tous les tags existants
+
+      - name: Calcule le prochain tag (incrément de patch)
+        id: next
+        run: |
+          git fetch --tags --force
+          # Dernier tag de version "stable" (vX.Y.Z strict) - ignore
+          # volontairement les tags de test/pré-version (ex. v0.0.0-test-ci1,
+          # v1.0.0-rc1) pour ne jamais repartir d'un numéro de test ou reculer
+          # sur une pré-version lors du tri.
+          LAST=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+          if [ -z "$LAST" ]; then
+            NEXT="v1.0.0"
+          else
+            IFS='.' read -r MAJOR MINOR PATCH <<< "${LAST#v}"
+            NEXT="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+          fi
+          echo "Dernier tag stable trouvé : ${LAST:-aucun}. Prochain tag : $NEXT"
+          echo "tag=$NEXT" >> "$GITHUB_OUTPUT"
+
+      - name: Crée et pousse le nouveau tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag "${{ steps.next.outputs.tag }}"
+          git push origin "${{ steps.next.outputs.tag }}"
