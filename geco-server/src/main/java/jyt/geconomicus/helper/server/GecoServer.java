@@ -324,6 +324,73 @@ public class GecoServer
 					+ " (et https://localhost:" + httpsPort + " pour le scan camera d'achat de cartes)"); //$NON-NLS-1$ //$NON-NLS-2$
 		else
 			System.out.println("Geconomicus Helper Server demarre sur http://localhost:" + port); //$NON-NLS-1$
+
+		// Remonté par l'utilisateur (29/12/2026, test réel de l'AppImage) : lancé en
+		// double-cliquant depuis un gestionnaire de fichiers (donc sans terminal
+		// visible), le serveur démarre bel et bien (le dossier lang-custom ci-dessus
+		// est créé, preuve que main() s'exécute jusqu'au bout) mais RIEN ne
+		// l'indique à l'utilisateur - aucune fenêtre, aucun navigateur ne s'ouvre :
+		// "le jeu semble ne même pas se lancer". Cause : l'ouverture automatique du
+		// navigateur n'existait jusqu'ici que côté run.sh (shell, un simple xdg-open
+		// en tâche de fond après le lancement du jar) - jamais dans le jar lui-même,
+		// donc absente de tous les paquets (.exe/.dmg/.deb/.rpm/.AppImage/.flatpak),
+		// qui lancent directement cette classe sans passer par run.sh. Centralisé ici
+		// (une seule fois, pour tous les modes de lancement) plutôt que dupliqué :
+		// run.sh ne fait plus sa propre ouverture (voir ce fichier) pour éviter une
+		// double ouverture en mode développement. Jamais bloquant : tourne dans un
+		// thread démon séparé, toute erreur (pas de serveur graphique, pas d'outil
+		// d'ouverture disponible - cas normal en CI/tests, qui n'appellent jamais
+		// main() directement, mais aussi un poste Linux minimal sans xdg-open) est
+		// rattrapée et simplement journalisée, ne doit jamais empêcher le serveur
+		// HTTP de tourner.
+		final String urlToOpen = "http://localhost:" + port; //$NON-NLS-1$
+		final Thread browserThread = new Thread(() -> {
+			try
+			{
+				Thread.sleep(1000); // laisse le temps à Jetty de finir son démarrage
+				openBrowser(urlToOpen);
+			}
+			catch (final Exception e)
+			{
+				System.out.println("Ouverture automatique du navigateur impossible (" + e.getMessage() //$NON-NLS-1$
+						+ ") - ouvrez " + urlToOpen + " vous-meme dans votre navigateur."); //$NON-NLS-1$ //$NON-NLS-2$
+			}
+		});
+		browserThread.setDaemon(true);
+		browserThread.start();
+	}
+
+	/**
+	 * Ouvre l'URL donnée dans le navigateur par défaut du système. Essaie d'abord
+	 * l'API standard {@link java.awt.Desktop} (multiplateforme), qui échoue
+	 * silencieusement (retourne non supportée) sur de nombreux environnements
+	 * Linux minimaux/sans bureau complet - d'où le repli sur les commandes système
+	 * déjà utilisées par run.sh (xdg-open/open/cmd), qui couvrent ce cas.
+	 */
+	private static void openBrowser(final String pUrl) throws java.io.IOException
+	{
+		if (java.awt.Desktop.isDesktopSupported()
+				&& java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE))
+		{
+			try
+			{
+				java.awt.Desktop.getDesktop().browse(java.net.URI.create(pUrl));
+				return;
+			}
+			catch (final Exception e)
+			{
+				// Repli sur les commandes système ci-dessous.
+			}
+		}
+		final String osName = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT); //$NON-NLS-1$ //$NON-NLS-2$
+		final String[] command;
+		if (osName.contains("win")) //$NON-NLS-1$
+			command = new String[] { "rundll32", "url.dll,FileProtocolHandler", pUrl }; //$NON-NLS-1$ //$NON-NLS-2$
+		else if (osName.contains("mac")) //$NON-NLS-1$
+			command = new String[] { "open", pUrl }; //$NON-NLS-1$
+		else
+			command = new String[] { "xdg-open", pUrl }; //$NON-NLS-1$
+		new ProcessBuilder(command).start();
 	}
 
 	private void registerRoutes(final Javalin pApp)

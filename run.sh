@@ -354,17 +354,11 @@ fi
 if [ "$MODULE" = "geco-server" ]; then
 	info "Lancement de $INTERFACE_LABEL..."
 	info "Ouverture automatique de http://localhost:7000 dans votre navigateur..."
-	# Ouvre le navigateur par défaut une fois le serveur prêt (Javalin démarre en
-	# général en moins d'une seconde ; 2s de marge). Exécuté en tâche de fond pour ne
-	# pas bloquer le démarrage du serveur lui-même, qui doit rester au premier plan
-	# (Ctrl+C dans ce terminal l'arrête proprement).
-	(
-		sleep 2
-		URL="http://localhost:7000"
-		if command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL" >/dev/null 2>&1
-		elif command -v open >/dev/null 2>&1; then open "$URL" >/dev/null 2>&1
-		fi
-	) &
+	# L'ouverture automatique du navigateur est désormais gérée par le jar lui-même
+	# (GecoServer.main(), voir son commentaire du 29/12/2026) - centralisé là plutôt
+	# que dupliqué ici, pour que ça fonctionne aussi pour les paquets .exe/.dmg/.deb/
+	# .rpm/.AppImage/.flatpak, qui ne passent pas par ce script. Ne pas réintroduire
+	# un second xdg-open ici : ça ouvrirait le navigateur deux fois en mode dev.
 	"$JAVA_BIN" -jar "$JAR_PATH"
 else
 	info "Lancement de $INTERFACE_LABEL..."
