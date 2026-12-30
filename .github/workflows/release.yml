@@ -87,11 +87,79 @@ jobs:
       - name: Compile le jar exécutable (geco-server, avec ses dépendances geco-engine)
         run: mvn -B -pl geco-server -am clean package -DskipTests
 
+      # Remonté par l'utilisateur (30/12/2026) : les paquets .exe/.dmg/.deb/.rpm
+      # n'avaient jusqu'ici ni icône propre au projet (icône générique jpackage)
+      # ni raccourci de menu - après installation du .deb par exemple, il
+      # fallait lancer /opt/geconomicus/bin/Geconomicus en ligne de commande,
+      # introuvable dans le lanceur d'applications. Corrigé en générant ici le
+      # format d'icône attendu par jpackage sur CHAQUE plateforme (il n'accepte
+      # qu'un format précis selon l'OS, jamais un .png partout) à partir des
+      # PNG déjà présents dans packaging/icon/, puis en passant --icon et les
+      # options de raccourci ci-dessous. Testé localement avant ce commit (.deb
+      # Linux) : l'entrée de menu "Geconomicus" apparaît bien et pointe vers
+      # l'icône du projet, installée via xdg-desktop-menu au postinst.
+      - name: Prépare l'icône dans le format attendu par jpackage pour cette plateforme
+        shell: bash
+        run: |
+          mkdir -p icon-build
+          case "${{ matrix.os }}" in
+            windows-latest)
+              # jpackage exige un .ico sur Windows. Construit via GDI+ (.NET,
+              # déjà présent sur le runner, aucun outil tiers à installer) :
+              # Bitmap.GetHicon() plafonne à 256x256, largement suffisant pour
+              # une icône d'application (barre des tâches, raccourci).
+              powershell -NoProfile -Command '
+                Add-Type -AssemblyName System.Drawing
+                $png = [System.Drawing.Image]::FromFile("packaging/icon/icon-256.png")
+                $bmp = New-Object System.Drawing.Bitmap $png
+                $icon = [System.Drawing.Icon]::FromHandle($bmp.GetHicon())
+                $fs = New-Object System.IO.FileStream "icon-build/icon.ico", "Create"
+                $icon.Save($fs)
+                $fs.Close()
+              '
+              echo "ICON_PATH=icon-build/icon.ico" >> "$GITHUB_ENV"
+              ;;
+            macos-latest)
+              # jpackage exige un .icns sur macOS. Construit via iconutil,
+              # outil Apple préinstallé sur les runners macOS - les tailles
+              # exigées par la convention .iconset correspondent exactement à
+              # celles déjà présentes dans packaging/icon/, aucun redimensionnement
+              # nécessaire.
+              ICONSET=icon-build/icon.iconset
+              mkdir -p "$ICONSET"
+              cp packaging/icon/icon-16.png   "$ICONSET/icon_16x16.png"
+              cp packaging/icon/icon-32.png   "$ICONSET/icon_16x16@2x.png"
+              cp packaging/icon/icon-32.png   "$ICONSET/icon_32x32.png"
+              cp packaging/icon/icon-64.png   "$ICONSET/icon_32x32@2x.png"
+              cp packaging/icon/icon-128.png  "$ICONSET/icon_128x128.png"
+              cp packaging/icon/icon-256.png  "$ICONSET/icon_128x128@2x.png"
+              cp packaging/icon/icon-256.png  "$ICONSET/icon_256x256.png"
+              cp packaging/icon/icon-512.png  "$ICONSET/icon_256x256@2x.png"
+              cp packaging/icon/icon-512.png  "$ICONSET/icon_512x512.png"
+              cp packaging/icon/icon-1024.png "$ICONSET/icon_512x512@2x.png"
+              iconutil -c icns "$ICONSET" -o icon-build/icon.icns
+              echo "ICON_PATH=icon-build/icon.icns" >> "$GITHUB_ENV"
+              ;;
+            ubuntu-latest)
+              # jpackage accepte directement un .png sur Linux.
+              echo "ICON_PATH=packaging/icon/icon-128.png" >> "$GITHUB_ENV"
+              ;;
+          esac
+
       - name: Empaquette avec jpackage (${{ matrix.jpackage_type }})
         shell: bash
         run: |
           mkdir -p dist-input
           cp geco-server/target/geco-server.jar dist-input/
+          # Raccourci de menu/bureau : --linux-shortcut (deb/rpm, installe une
+          # entrée via xdg-desktop-menu) ou --win-shortcut --win-menu (exe) -
+          # sans équivalent nécessaire sur macOS, le .app du .dmg apparaît déjà
+          # tel quel dans Launchpad/Applications une fois glissé-déposé.
+          EXTRA_ARGS=()
+          case "${{ matrix.os }}" in
+            windows-latest) EXTRA_ARGS+=(--win-shortcut --win-menu) ;;
+            ubuntu-latest) EXTRA_ARGS+=(--linux-shortcut) ;;
+          esac
           jpackage \
             --type ${{ matrix.jpackage_type }} \
             --input dist-input \
@@ -101,7 +169,9 @@ jobs:
             --app-version "${{ needs.prepare.outputs.app_version }}" \
             --vendor "Projet jegeco" \
             --description "Outil d'animation des parties de Geconomicus (dette/libre/troc)" \
-            --dest dist-output
+            --icon "$ICON_PATH" \
+            --dest dist-output \
+            "${EXTRA_ARGS[@]}"
 
       # .rpm, en plus du .deb, pour les distributions Linux basées RPM
       # (Fedora, openSUSE, RHEL...) - jpackage le génère directement, comme
@@ -119,6 +189,8 @@ jobs:
             --app-version "${{ needs.prepare.outputs.app_version }}" \
             --vendor "Projet jegeco" \
             --description "Outil d'animation des parties de Geconomicus (dette/libre/troc)" \
+            --icon "$ICON_PATH" \
+            --linux-shortcut \
             --dest dist-output
 
       # AppImage, en plus du .deb, uniquement sur le job Linux - portable, ne
@@ -135,6 +207,7 @@ jobs:
             --main-class jyt.geconomicus.helper.server.GecoServer \
             --name Geconomicus \
             --app-version "${{ needs.prepare.outputs.app_version }}" \
+            --icon "$ICON_PATH" \
             --dest appimage-build
 
           wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
