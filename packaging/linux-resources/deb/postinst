@@ -1,0 +1,56 @@
+#!/bin/sh
+# postinst script for APPLICATION_PACKAGE
+#
+# see: dh_installdeb(1)
+#
+# Surcharge du template.postinst fourni par jpackage (JDK 21,
+# jdk.jpackage/jdk/jpackage/internal/resources/template.postinst) via
+# --resource-dir - conserve TOUS les jetons substitués par jpackage
+# lui-même (DESKTOP_COMMANDS_INSTALL, LAUNCHER_AS_SERVICE_*) à l'identique,
+# n'ajoute que les deux lignes de copie de la fin de la clause "configure)".
+#
+# Remonté par l'utilisateur (30/12/2026) : la logithèque (GNOME Software,
+# utilisé par Zorin OS) affiche "Licence inconnue" pour le .deb - cause :
+# jpackage n'installe ses fichiers (y compris le copyright DEP-5) que sous
+# /opt/geconomicus, jamais aux emplacements système standards qu'une
+# logithèque scanne réellement. La licence SPDX correcte (GPL-3.0, celle de
+# https://github.com/christian-michel/jegeco/blob/main/LICENSE, confirmée
+# via l'API GitHub) est déclarée dans org.jegeco.Geconomicus.metainfo.xml
+# (voir packaging/linux-resources/metainfo/), copié ici vers son
+# emplacement standard AppStream (/usr/share/metainfo/) à l'installation.
+
+set -e
+
+# summary of how this script can be called:
+#        * <postinst> `configure' <most-recently-configured-version>
+#        * <old-postinst> `abort-upgrade' <new version>
+#        * <conflictor's-postinst> `abort-remove' `in-favour' <package>
+#          <new-version>
+#        * <postinst> `abort-remove'
+#        * <deconfigured's-postinst> `abort-deconfigure' `in-favour'
+#          <failed-install-package> <version> `removing'
+#          <conflicting-package> <version>
+# for details, see https://www.debian.org/doc/debian-policy/ or
+# the debian-policy package
+
+package_type=deb
+LAUNCHER_AS_SERVICE_SCRIPTS
+
+case "$1" in
+    configure)
+DESKTOP_COMMANDS_INSTALL
+LAUNCHER_AS_SERVICE_COMMANDS_INSTALL
+        mkdir -p /usr/share/metainfo
+        cp /opt/geconomicus/lib/metainfo/org.jegeco.Geconomicus.metainfo.xml /usr/share/metainfo/ 2>/dev/null || true
+    ;;
+
+    abort-upgrade|abort-remove|abort-deconfigure)
+    ;;
+
+    *)
+        echo "postinst called with unknown argument \`$1'" >&2
+        exit 1
+    ;;
+esac
+
+exit 0

@@ -383,14 +383,53 @@ public class GecoServer
 			}
 		}
 		final String osName = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT); //$NON-NLS-1$ //$NON-NLS-2$
-		final String[] command;
+		final List<String[]> candidates = new java.util.ArrayList<>();
 		if (osName.contains("win")) //$NON-NLS-1$
-			command = new String[] { "rundll32", "url.dll,FileProtocolHandler", pUrl }; //$NON-NLS-1$ //$NON-NLS-2$
+			candidates.add(new String[] { "rundll32", "url.dll,FileProtocolHandler", pUrl }); //$NON-NLS-1$ //$NON-NLS-2$
 		else if (osName.contains("mac")) //$NON-NLS-1$
-			command = new String[] { "open", pUrl }; //$NON-NLS-1$
+			candidates.add(new String[] { "open", pUrl }); //$NON-NLS-1$
 		else
-			command = new String[] { "xdg-open", pUrl }; //$NON-NLS-1$
-		new ProcessBuilder(command).start();
+		{
+			// Remonté par l'utilisateur (30/12/2026, test réel du .flatpak sur
+			// Zorin OS) : le paquet .flatpak s'installe et se lance correctement
+			// (bien classé dans "Jeux"), mais aucun navigateur ne s'ouvre jamais -
+			// contrairement à l'AppImage/.deb, qui fonctionnent. Cause : xdg-open
+			// (tenté en dernier recours ci-dessous) n'est vraisemblablement pas
+			// présent dans le runtime minimal org.freedesktop.Platform//23.08 de
+			// notre manifeste (flatpak/org.jegeco.Geconomicus.yml) - cet échec est
+			// rattrapé par le thread appelant (voir plus haut) mais invisible pour
+			// l'utilisateur (aucun terminal). La voie correcte à l'intérieur d'un
+			// bac à sable Flatpak est le portail xdg-desktop-portal (org.freedesktop.
+			// portal.Desktop, méthode OpenURI) via D-Bus - toujours joignable sans
+			// permission supplémentaire à déclarer dans le manifeste (Flatpak
+			// proxifie automatiquement ce bus vers les portails, qu'importe
+			// --socket=session-bus), tenté en premier uniquement si FLATPAK_ID est
+			// présent (signe que l'on tourne dans un tel bac à sable). xdg-open
+			// reste tenté en second recours (utile hors Flatpak, et sans effet
+			// négatif si absent - l'échec est simplement ignoré).
+			if (System.getenv("FLATPAK_ID") != null) //$NON-NLS-1$
+				candidates.add(new String[] { "gdbus", "call", "--session", //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+						"--dest", "org.freedesktop.portal.Desktop", //$NON-NLS-1$ //$NON-NLS-2$
+						"--object-path", "/org/freedesktop/portal/desktop", //$NON-NLS-1$ //$NON-NLS-2$
+						"--method", "org.freedesktop.portal.OpenURI.OpenURI", //$NON-NLS-1$ //$NON-NLS-2$
+						"", pUrl, "{}" }); //$NON-NLS-1$ //$NON-NLS-2$
+			candidates.add(new String[] { "xdg-open", pUrl }); //$NON-NLS-1$
+		}
+		java.io.IOException lastError = null;
+		for (final String[] command : candidates)
+		{
+			try
+			{
+				new ProcessBuilder(command).start();
+				return;
+			}
+			catch (final java.io.IOException e)
+			{
+				lastError = e; // tente le candidat suivant, s'il y en a un
+			}
+		}
+		if (lastError != null)
+			throw lastError;
 	}
 
 	private void registerRoutes(final Javalin pApp)

@@ -146,6 +146,46 @@ jobs:
               ;;
           esac
 
+      # Remonté par l'utilisateur (30/12/2026) : le .deb/.rpm étaient classés
+      # dans "Autre" plutôt que "Jeux" (aucune catégorie définie jusqu'ici) et
+      # la logithèque (GNOME Software, utilisé par Zorin OS) affichait
+      # "Licence inconnue" pour le .deb - jpackage n'installe ses fichiers
+      # (dont son copyright DEP-5 généré depuis --license-file) que sous
+      # /opt/geconomicus, jamais aux emplacements système standards qu'une
+      # logithèque scanne réellement (/usr/share/metainfo/ pour AppStream).
+      # Corrigé ici (Linux uniquement) en préparant : un dossier de
+      # ressources jpackage personnalisées (--resource-dir) qui surcharge le
+      # postinst/prerm générés par jpackage pour copier/retirer un fichier
+      # AppStream à cet emplacement standard (voir packaging/linux-resources/
+      # deb/ pour le détail des surcharges, qui préservent tous les jetons
+      # internes de substitution de jpackage), et un copyright DEP-5 complet
+      # avec le bon identifiant SPDX en tête (GPL-3.0, généré depuis le
+      # LICENSE réel du dépôt pour ne jamais désynchroniser les deux) - au
+      # lieu du texte brut que --license-file aurait collé tel quel sans
+      # identifiant reconnaissable par les outils.
+      - name: Prépare les ressources jpackage personnalisées (Linux uniquement) - catégorie, licence, AppStream
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash
+        run: |
+          mkdir -p linux-resources metainfo-payload/metainfo
+          # Noms de fichiers EXACTS attendus par --resource-dir : ceux du
+          # script généré (postinst/prerm/copyright), jamais ceux de la
+          # ressource interne de jpackage (template.postinst/...) - vérifié
+          # localement avant ce commit : un essai nommé "template.postinst"
+          # était silencieusement ignoré (contenu par défaut de jpackage
+          # inchangé dans le .deb), le renommage en "postinst" seul corrige.
+          cp packaging/linux-resources/deb/postinst linux-resources/
+          cp packaging/linux-resources/deb/prerm linux-resources/
+          cp packaging/linux-resources/metainfo/org.jegeco.Geconomicus.metainfo.xml metainfo-payload/metainfo/
+          {
+            echo "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/"
+            echo
+            echo "Files: *"
+            echo "Copyright: Projet jegeco"
+            echo "License: GPL-3.0"
+            sed -e 's/^$/ ./' -e 's/^/ /' LICENSE
+          } > linux-resources/copyright
+
       - name: Empaquette avec jpackage (${{ matrix.jpackage_type }})
         shell: bash
         run: |
@@ -155,10 +195,22 @@ jobs:
           # entrée via xdg-desktop-menu) ou --win-shortcut --win-menu (exe) -
           # sans équivalent nécessaire sur macOS, le .app du .dmg apparaît déjà
           # tel quel dans Launchpad/Applications une fois glissé-déposé.
+          # --linux-menu-group Game : catégorie "Jeux" du .desktop (voir le
+          # commentaire ci-dessus) - option spécifique Linux, jpackage rejette
+          # une option d'une autre plateforme (déjà vérifié avec d'autres
+          # options --linux-*/--win-* dans ce fichier), donc uniquement dans
+          # la branche ubuntu-latest ci-dessous, jamais passée sans condition.
           EXTRA_ARGS=()
           case "${{ matrix.os }}" in
             windows-latest) EXTRA_ARGS+=(--win-shortcut --win-menu) ;;
-            ubuntu-latest) EXTRA_ARGS+=(--linux-shortcut) ;;
+            ubuntu-latest)
+              # Pas de --license-file : le copyright DEP-5 complet (avec
+              # l'identifiant SPDX en tête) est déjà fourni intégralement par
+              # la surcharge --resource-dir ci-dessus, --license-file n'y
+              # ajouterait rien (vérifié localement avant ce commit).
+              EXTRA_ARGS+=(--linux-shortcut --linux-menu-group Game --linux-app-category games \
+                --resource-dir linux-resources --app-content metainfo-payload/metainfo)
+              ;;
           esac
           jpackage \
             --type ${{ matrix.jpackage_type }} \
@@ -175,7 +227,10 @@ jobs:
 
       # .rpm, en plus du .deb, pour les distributions Linux basées RPM
       # (Fedora, openSUSE, RHEL...) - jpackage le génère directement, comme
-      # le .deb, une fois rpmbuild installé.
+      # le .deb, une fois rpmbuild installé. --linux-rpm-license-type pose
+      # directement le tag standard "License:" du spec RPM (contrairement au
+      # .deb, les logithèques basées RPM/PackageKit le lisent nativement,
+      # pas besoin de l'astuce AppStream ci-dessus pour ce format).
       - name: Empaquette aussi en .rpm (Linux uniquement)
         if: matrix.os == 'ubuntu-latest'
         shell: bash
@@ -191,6 +246,9 @@ jobs:
             --description "Outil d'animation des parties de Geconomicus (dette/libre/troc)" \
             --icon "$ICON_PATH" \
             --linux-shortcut \
+            --linux-menu-group Game \
+            --linux-app-category games \
+            --linux-rpm-license-type "GPL-3.0" \
             --dest dist-output
 
       # AppImage, en plus du .deb, uniquement sur le job Linux - portable, ne

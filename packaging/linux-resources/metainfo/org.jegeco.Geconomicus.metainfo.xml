@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Métadonnées AppStream - permet aux logithèques (GNOME Software, utilisé
+  par Zorin OS, et toute autre basée sur AppStream) de connaître la licence
+  et la catégorie de l'application. Sans ce fichier à l'emplacement système
+  standard (/usr/share/metainfo/, voir template.postinst du même dossier
+  pour la copie à l'installation), jpackage installant tout sous
+  /opt/geconomicus, ces logithèques affichent "Licence inconnue" - remonté
+  par l'utilisateur le 30/12/2026 sur le paquet .deb.
+
+  project_license reprend exactement l'identifiant SPDX que GitHub lui-même
+  détecte pour ce dépôt (confirmé via l'API GitHub, champ license.spdx_id)
+  pour https://github.com/christian-michel/jegeco/blob/main/LICENSE -
+  demande explicite de l'utilisateur : "que ce soit la même que sur github".
+-->
+<component type="desktop-application">
+  <id>org.jegeco.Geconomicus</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0</project_license>
+  <name>Geconomicus</name>
+  <summary>Jeu pédagogique sur la monnaie (dette, libre, troc)</summary>
+  <description>
+    <p>
+      Geconomicus fait vivre à ses joueurs l'équivalent d'une vie économique
+      complète, une fois en monnaie dette, une fois en monnaie libre, pour en
+      comparer concrètement les effets.
+    </p>
+  </description>
+  <launchable type="desktop-id">geconomicus-Geconomicus.desktop</launchable>
+  <url type="homepage">https://github.com/christian-michel/jegeco</url>
+  <categories>
+    <category>Game</category>
+  </categories>
+  <content_rating type="oars-1.1" />
+</component>
