@@ -73,9 +73,6 @@
 				<button id="navRecent" class="nav-item">
 					<span class="nav-icon" data-icon="folder"></span> <span data-i18n="nav.recent_games">Parties récentes</span>
 				</button>
-				<button id="navConnect" class="nav-item">
-					<span class="nav-icon" data-icon="wifi"></span> <span data-i18n="nav.connect_players">Connexion joueurs</span>
-				</button>
 				<button id="navDocsHome" class="nav-item">
 					<span class="nav-icon" data-icon="book"></span> <span data-i18n="nav.documentation">Documentation</span>
 				</button>
@@ -131,7 +128,13 @@
 			<section id="view-games" class="view">
 				<div class="new-game-layout">
 					<div class="panel-card new-game-card">
-						<h2 data-i18n="newgame.title">Nouvelle partie</h2>
+						<div class="view-header" style="display:flex;justify-content:space-between;align-items:center;padding:0;margin-bottom:0.5rem;">
+							<h2 data-i18n="newgame.title">Nouvelle partie</h2>
+							<!-- Remonté par l'utilisateur (31/12/2026) : relance manuelle de
+							     l'assistant d'accueil (lancé automatiquement une seule fois par
+							     navigateur, voir openOnboardingWizard() dans app.js). -->
+							<button id="btnRelaunchOnboarding" type="button" class="btn btn-small" data-i18n="wizard.relaunch_button">🧭 Assistant de démarrage</button>
+						</div>
 
 						<label class="field-label" data-i18n="newgame.money_type_label">Type de monnaie</label>
 						<div id="moneyTypeChoice" class="money-type-choice"></div>
@@ -360,6 +363,45 @@
 					</div>
 				</div>
 
+				<!-- Remonté par l'utilisateur (31/12/2026) : l'ancien menu "Connexion
+				     joueurs" de la barre latérale principale ne sert à rien une fois
+				     en partie (le joueur rejoint via le QR propre à la partie, bouton
+				     "📱 Inviter" dans l'écran de partie) - son seul usage réel est de
+				     vérifier en amont quelle adresse réseau locale utiliser pour que
+				     les téléphones joignent le serveur, indépendamment de toute
+				     partie. Déplacé ici (diagnostic ponctuel) plutôt que supprimé, cet
+				     usage restant utile en cas de souci Wi-Fi en salle - voir
+				     renderConnect() dans app.js. -->
+				<div class="panel-card">
+					<h3 class="chart-title" data-i18n="settings.network_diag_title">Diagnostic réseau</h3>
+					<p class="galilee-explainer" data-i18n="settings.network_diag_intro">Vérifiez quelle adresse réseau utiliser pour que les smartphones des joueurs puissent joindre ce serveur (indépendamment de toute partie précise).</p>
+					<button id="btnOpenNetworkDiag" class="btn btn-secondary" data-i18n="settings.network_diag_button">Vérifier la connexion réseau</button>
+				</div>
+
+				<!-- Remonté par l'utilisateur (31/12/2026) : "pour les versions release,
+				     je souhaite retirer le mode debug" - voir AppSettings.
+				     debugModeOverride/GecoServer.RELEASE_BUILD. Désactivé automatiquement
+				     dans les paquets produits par la CI, réactivable ici ponctuellement
+				     (ex. pour diagnostiquer un bug signalé par un animateur). -->
+				<div class="panel-card hidden" id="settingsDebugModePanel">
+					<h3 class="chart-title" data-i18n="settings.debug_mode_title">Mode debug</h3>
+					<p class="galilee-explainer" id="settingsDebugModeIntro" data-i18n="settings.debug_mode_intro">Journal d'erreurs et badge 🐞 visibles par l'animateur et les joueurs en cas d'anomalie.</p>
+					<div class="field-row">
+						<label class="checkbox-label" style="margin:0;">
+							<input type="radio" name="settingsDebugMode" id="settingsDebugModeAuto" value="auto">
+							<span data-i18n="settings.debug_mode_auto_label">Automatique (désactivé dans les versions release)</span>
+						</label>
+						<label class="checkbox-label" style="margin:0;">
+							<input type="radio" name="settingsDebugMode" id="settingsDebugModeOn" value="true">
+							<span data-i18n="settings.debug_mode_on_label">Toujours activé</span>
+						</label>
+						<label class="checkbox-label" style="margin:0;">
+							<input type="radio" name="settingsDebugMode" id="settingsDebugModeOff" value="false">
+							<span data-i18n="settings.debug_mode_off_label">Toujours désactivé</span>
+						</label>
+					</div>
+				</div>
+
 				<!-- Étape 3, mode smartphone : les trois tableaux de gestion des
 				     visuels (Cartes/Visuels/Avatars), voir §5.3 du cahier des
 				     charges. Chaque ligne est cliquable et ouvre une zoombox
@@ -544,6 +586,7 @@
 			<!-- Vue "Connexion joueurs" (étape 3, Phase A - fondations réseau) -->
 			<section id="view-connect" class="view hidden">
 				<div class="view-header">
+					<button id="btnBackToSettingsFromConnect" class="btn btn-small" data-i18n="connect.back_to_settings">← Retour aux paramètres</button>
 					<h2 data-i18n="connect.title">Connecter les joueurs</h2>
 				</div>
 				<div class="panel-card connect-intro">

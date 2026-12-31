@@ -1429,6 +1429,66 @@ msgstr "Game mode"
 msgid "settings.game_mode_intro"
 msgstr "Choose how exchanges between players happen: with the usual physical cards and coins, or with each player's own smartphone."
 
+# ============ Network diagnostic (31/12/2026, ex-"Connect players" sidebar item) ============
+msgid "settings.network_diag_title"
+msgstr "Network diagnostic"
+
+msgid "settings.network_diag_intro"
+msgstr "Check which network address players' smartphones should use to reach this server (independently of any specific game)."
+
+msgid "settings.network_diag_button"
+msgstr "Check network connectivity"
+
+msgid "connect.back_to_settings"
+msgstr "← Back to settings"
+
+# ============ Debug mode (31/12/2026, disabled in release) ============
+msgid "settings.debug_mode_title"
+msgstr "Debug mode"
+
+msgid "settings.debug_mode_intro"
+msgstr "Error log and 🐞 badge visible to the animator and players when something goes wrong."
+
+msgid "settings.debug_mode_auto_label"
+msgstr "Automatic (disabled in release builds)"
+
+msgid "settings.debug_mode_on_label"
+msgstr "Always on"
+
+msgid "settings.debug_mode_off_label"
+msgstr "Always off"
+
+# ============ Onboarding wizard (31/12/2026) ============
+msgid "wizard.relaunch_button"
+msgstr "🧭 Startup wizard"
+
+msgid "wizard.next_button"
+msgstr "Next →"
+
+msgid "wizard.finish_button"
+msgstr "Finish and create the game"
+
+msgid "wizard.later_button"
+msgstr "Later"
+
+msgid "wizard.step_mode_title"
+msgstr "Startup wizard (1/3) — Game mode"
+
+msgid "wizard.step_mode_intro"
+msgstr "How will you play? With the usual physical cards and coins, or with each player's own smartphone."
+
+msgid "wizard.step_sound_title"
+msgstr "Startup wizard (2/3) — Sound"
+
+msgid "wizard.step_sound_intro"
+msgstr "Set the whistle that announces the start and end of each turn."
+
+msgid "wizard.step_money_title"
+msgstr "Startup wizard (3/3) — Game type"
+
+msgid "wizard.step_money_intro"
+msgstr "Which monetary system do you want to start with? You can create other games with the other systems afterwards."
+
 msgid "settings.game_mode_classic_label"
 msgstr "Classic (physical cards and coins)"
 

@@ -7,6 +7,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
@@ -20,11 +21,23 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * l'application elle-même (remonté par un utilisateur : c'est le point de
  * conception le plus important de cette fonctionnalité).
  * <p>
- * Format attendu à l'URL configurée (un simple fichier JSON statique suffit,
- * pas besoin d'un serveur applicatif dédié) :
+ * Deux formats de réponse acceptés à l'URL configurée :
  * <pre>
  * { "latestVersion": "2.1.0", "downloadUrl": "https://...", "releaseNotes": "..." }
  * </pre>
+ * ou directement le format natif de l'API GitHub "releases/latest" (remonté
+ * par l'utilisateur, 31/12/2026 : "je souhaite que ce champ [URL de
+ * vérification] soit préremplie... avec l'URL GitHub de la dernière version
+ * release" - voir Dtos.getUpdateCheckUrl()/AppSettings, préremplie avec
+ * https://api.github.com/repos/{owner}/{repo}/releases/latest) :
+ * <pre>
+ * { "tag_name": "v2.1.0", "html_url": "https://github.com/.../releases/tag/v2.1.0", "body": "..." }
+ * </pre>
+ * Les deux formats peuvent coexister dans le JSON (le premier non vide des
+ * deux champs latestVersion/tag_name l'emporte) - aucun flag de configuration
+ * supplémentaire nécessaire : plutôt que de faire publier par l'animateur un
+ * fichier JSON séparé au format propriétaire à chaque release, l'API GitHub
+ * elle-même peut directement servir de source - rien à maintenir en plus.
  */
 public class UpdateCheckService
 {
@@ -50,20 +63,45 @@ public class UpdateCheckService
 		{
 			final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 			final HttpRequest request = HttpRequest.newBuilder(URI.create(pUpdateCheckUrl))
-					.timeout(Duration.ofSeconds(5)).GET().build();
+					.timeout(Duration.ofSeconds(5))
+					// L'API GitHub refuse (403) toute requête sans en-tête User-Agent -
+					// sans effet sur un fichier JSON statique classique (autre format accepté
+					// ci-dessus), donc posé inconditionnellement plutôt que de distinguer
+					// les deux cas.
+					.header("User-Agent", "jegeco-update-check") //$NON-NLS-1$ //$NON-NLS-2$
+					.header("Accept", "application/vnd.github+json, application/json") //$NON-NLS-1$ //$NON-NLS-2$
+					.GET().build();
 			final HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 			if (response.statusCode() != 200)
 				return new UpdateCheckResult(true, false, AppVersion.CURRENT, false, null, null, null,
 						"Le serveur de mise à jour a répondu avec le code " + response.statusCode()); //$NON-NLS-1$
 
-			final RemoteInfo info = new ObjectMapper().readValue(response.body(), RemoteInfo.class);
-			if ((info.latestVersion == null) || info.latestVersion.isBlank())
+			// FAIL_ON_UNKNOWN_PROPERTIES désactivé : la réponse réelle de l'API
+			// GitHub contient des dizaines de champs (id, assets, author...) que
+			// RemoteInfo ne déclare volontairement pas, à ignorer plutôt que de
+			// faire échouer la désérialisation.
+			final RemoteInfo info = new ObjectMapper()
+					.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+					.readValue(response.body(), RemoteInfo.class);
+			// Format propriétaire en priorité s'il est présent, sinon format natif
+			// GitHub ("tag_name" porte un préfixe "v" conventionnel, ex. "v1.0.9",
+			// à retirer pour rester comparable à AppVersion.CURRENT qui n'en a pas).
+			String latestVersion = info.latestVersion;
+			String downloadUrl = info.downloadUrl;
+			String releaseNotes = info.releaseNotes;
+			if (((latestVersion == null) || latestVersion.isBlank()) && (info.tag_name != null) && !info.tag_name.isBlank())
+			{
+				latestVersion = info.tag_name.startsWith("v") ? info.tag_name.substring(1) : info.tag_name; //$NON-NLS-1$
+				downloadUrl = info.html_url;
+				releaseNotes = info.body;
+			}
+			if ((latestVersion == null) || latestVersion.isBlank())
 				return new UpdateCheckResult(true, false, AppVersion.CURRENT, false, null, null, null,
-						"Réponse du serveur de mise à jour invalide (pas de \"latestVersion\")."); //$NON-NLS-1$
+						"Réponse du serveur de mise à jour invalide (ni \"latestVersion\" ni \"tag_name\")."); //$NON-NLS-1$
 
-			final boolean updateAvailable = isNewer(info.latestVersion, AppVersion.CURRENT);
-			return new UpdateCheckResult(true, true, AppVersion.CURRENT, updateAvailable, info.latestVersion,
-					info.downloadUrl, info.releaseNotes, null);
+			final boolean updateAvailable = isNewer(latestVersion, AppVersion.CURRENT);
+			return new UpdateCheckResult(true, true, AppVersion.CURRENT, updateAvailable, latestVersion,
+					downloadUrl, releaseNotes, null);
 		}
 		catch (final InterruptedException e)
 		{
@@ -118,11 +156,19 @@ public class UpdateCheckService
 		return result;
 	}
 
-	// Simple structure de désérialisation JSON - volontairement minimale.
+	// Simple structure de désérialisation JSON - volontairement minimale, les
+	// champs inconnus du JSON reçu (l'autre format, ou des champs GitHub non
+	// utilisés ici) sont ignorés par Jackson par défaut, sans configuration
+	// supplémentaire nécessaire.
 	private static class RemoteInfo
 	{
+		// Format propriétaire.
 		public String latestVersion;
 		public String downloadUrl;
 		public String releaseNotes;
+		// Format natif API GitHub "releases/latest".
+		public String tag_name;
+		public String html_url;
+		public String body;
 	}
 }
