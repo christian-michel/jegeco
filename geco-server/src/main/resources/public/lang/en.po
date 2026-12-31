@@ -179,6 +179,9 @@ msgstr "Source game"
 msgid "newgame.reuse_players_label"
 msgstr "Players to reuse"
 
+msgid "newgame.reuse_no_players"
+msgstr "This game has no players."
+
 msgid "newgame.submit_btn"
 msgstr "Create game →"
 
@@ -1472,22 +1475,28 @@ msgid "wizard.later_button"
 msgstr "Later"
 
 msgid "wizard.step_mode_title"
-msgstr "Startup wizard (1/3) — Game mode"
+msgstr "Startup wizard (1/4) — Game mode"
 
 msgid "wizard.step_mode_intro"
 msgstr "How will you play? With the usual physical cards and coins, or with each player's own smartphone."
 
 msgid "wizard.step_sound_title"
-msgstr "Startup wizard (2/3) — Sound"
+msgstr "Startup wizard (2/4) — Sound"
 
 msgid "wizard.step_sound_intro"
 msgstr "Set the whistle that announces the start and end of each turn."
 
 msgid "wizard.step_money_title"
-msgstr "Startup wizard (3/3) — Game type"
+msgstr "Startup wizard (3/4) — Game type"
 
 msgid "wizard.step_money_intro"
 msgstr "Which monetary system do you want to start with? You can create other games with the other systems afterwards."
+
+msgid "wizard.step_players_title"
+msgstr "Startup wizard (4/4) — Players"
+
+msgid "wizard.step_players_intro"
+msgstr "New players, or the same players as a previous game (to compare several monetary systems with the same group)?"
 
 msgid "settings.game_mode_classic_label"
 msgstr "Classic (physical cards and coins)"

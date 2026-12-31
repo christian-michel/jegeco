@@ -834,6 +834,10 @@ function guideAnimatorToAddPlayer() {
 
 function openOnboardingWizard() {
 	const t = window.GecoI18n.t;
+	// Type de monnaie choisi à l'étape 3 (stepMoney), lu par stepPlayers() à
+	// l'étape 4 pour savoir quel bouton ".money-choice" ré-appliquer sur la
+	// VRAIE page une fois l'assistant terminé (voir stepMoney ci-dessous).
+	let moneyChosen = null;
 
 	function stepMode() {
 		const smartphone = mAppSettings.gameMode === "smartphone";
@@ -896,38 +900,10 @@ function openOnboardingWizard() {
 			<p class="galilee-explainer">${escapeHtml(t("wizard.step_money_intro"))}</p>
 			<div id="wizMoneyChoice" class="money-type-choice"></div>`,
 			async () => {
-				localStorage.setItem(ONBOARDING_DONE_KEY, "1");
-				state.onboardingGuideAddPlayer = true;
-				// renderGamesList() ré-exécute renderMoneyTypeChoices(), qui
-				// resélectionne TOUJOURS le premier plugin de la liste (voir son
-				// dernier appel à selectMoneyChoice()) - on ne peut donc appliquer
-				// le choix de CETTE étape qu'APRÈS ce rafraîchissement, jamais
-				// avant (écrasé sinon). Un clic simulé sur le bouton correspondant
-				// de la VRAIE page réutilise son gestionnaire déjà câblé
-				// (wireMoneyChoiceClicks()) plutôt que de dupliquer sa logique ici.
-				// BUG TROUVÉ ET CORRIGÉ en testant cet assistant (Playwright, avant
-				// tout commit) : renderGamesList() appelle elle-même
-				// renderMoneyTypeChoices() SANS l'attendre (fire-and-forget) - sans
-				// ce second await explicite, ce rafraîchissement interne pouvait se
-				// terminer APRÈS le clic simulé ci-dessous (sa propre sélection par
-				// défaut du premier plugin l'écrasant alors silencieusement) :
-				// "Monnaie dette" restait affichée au lieu du choix réellement fait
-				// à l'étape 3, quel que soit ce choix.
-				await renderGamesList();
-				await renderMoneyTypeChoices();
-				const realBtn = document.querySelector(`#moneyTypeChoice .money-choice[data-plugin-id="${chosen.id}"]`);
-				if (realBtn) realBtn.click();
-				// Laisse le temps à l'écran "Nouvelle partie" de se redessiner
-				// avant d'y porter l'attention - même délai que les autres
-				// mises en avant ponctuelles de ce fichier (ex. scrollIntoView
-				// différé après un changement de vue).
-				setTimeout(() => {
-					el("fDesc").focus();
-					el("fDesc").closest(".panel-card").classList.add("guide-highlight");
-					setTimeout(() => el("fDesc").closest(".panel-card").classList.remove("guide-highlight"), 2500);
-				}, 150);
+				moneyChosen = chosen;
+				stepPlayers();
 			});
-		el("dlgOk").textContent = t("wizard.finish_button");
+		el("dlgOk").textContent = t("wizard.next_button");
 		el("dlgCancel").textContent = t("wizard.later_button");
 		const container = el("wizMoneyChoice");
 		container.innerHTML = mNewGamePlugins.map((p, i) => {
@@ -958,6 +934,107 @@ function openOnboardingWizard() {
 				btn.classList.add("active");
 			});
 		});
+	}
+
+	// Étape 4/4 - Remonté par l'utilisateur (31/12/2026) : "il peut s'agir soit
+	// d'une nouvelle partie avec de nouveaux joueurs, soit d'une nouvelle partie
+	// avec des joueurs ayant déjà joué une autre partie dans un autre système
+	// monétaire [...] l'assistant doit leur proposer de pouvoir choisir une
+	// nouvelle partie en reprenant les mêmes joueurs de la partie précédente ou
+	// d'une autre partie passée." Réutilise le mécanisme "Reprendre d'une partie
+	// existante" déjà existant sur l'écran "Nouvelle partie" (voir
+	// #fPlayerSourceReuse/#fReuseGameSelect/#fReusePlayersList plus bas dans ce
+	// fichier, et btnNewGame.onclick qui les lit à la création) : cette étape se
+	// contente d'appliquer le choix fait ici sur ces mêmes champs réels (cachés
+	// derrière cette boîte de dialogue, déjà rendus au moins une fois par
+	// renderGamesList() au chargement de la page), jamais de dupliquer la
+	// logique de création elle-même.
+	async function stepPlayers() {
+		const games = await Api.listGames();
+		let reuseGameId = games.length > 0 ? games[games.length - 1].id : null; // la plus récente
+
+		async function renderChecklist(gameId) {
+			const listEl = el("wizReusePlayersList");
+			if (!gameId) { listEl.innerHTML = ""; return; }
+			const game = await Api.getGame(gameId);
+			listEl.innerHTML = game.players.length === 0
+				? `<li>${escapeHtml(t("newgame.reuse_no_players"))}</li>`
+				: game.players.map((p) => `
+					<li><label><input type="checkbox" class="wizReusePlayerCheck" value="${escapeHtml(p.name)}" checked> ${escapeHtml(p.name)}</label></li>`).join("");
+		}
+
+		openDialog(t("wizard.step_players_title"), `
+			<p class="galilee-explainer">${escapeHtml(t("wizard.step_players_intro"))}</p>
+			<div class="field-row" style="margin-bottom:0.6rem;">
+				<label class="checkbox-label" style="margin:0;">
+					<input type="radio" name="wizPlayerSource" id="wizPlayerSourceNew" value="new" checked>
+					<span>${escapeHtml(t("newgame.players_new"))}</span>
+				</label>
+				<label class="checkbox-label" style="margin:0;">
+					<input type="radio" name="wizPlayerSource" id="wizPlayerSourceReuse" value="reuse" ${games.length === 0 ? "disabled" : ""}>
+					<span>${escapeHtml(t("newgame.players_reuse"))}</span>
+				</label>
+			</div>
+			<div id="wizReusePlayersBlock" class="hidden">
+				<label class="field-label">${escapeHtml(t("newgame.reuse_source_label"))}</label>
+				<select id="wizReuseGameSelect" class="field-input"></select>
+				<label class="field-label" style="margin-top:0.6rem;">${escapeHtml(t("newgame.reuse_players_label"))}</label>
+				<ul id="wizReusePlayersList" class="wizard-checklist"></ul>
+			</div>`,
+			async () => {
+				const reuse = el("wizPlayerSourceReuse").checked;
+				// Applique le choix sur le VRAI formulaire (voir commentaire plus
+				// haut) - jamais de nouvelle route, jamais de logique de
+				// soumission dupliquée : btnNewGame.onclick lit ces mêmes champs
+				// tel quel, que l'animateur soit passé par l'assistant ou non.
+				if (reuse) {
+					const checkedNames = [...document.querySelectorAll("#wizReusePlayersList .wizReusePlayerCheck:checked")].map((cb) => cb.value);
+					el("fPlayerSourceReuse").checked = true;
+					el("fReusePlayersBlock").classList.remove("hidden");
+					el("fReuseGameSelect").innerHTML = games
+						.map((g) => `<option value="${g.id}">${escapeHtml(g.description || "Partie #" + g.id)}</option>`).join("");
+					el("fReuseGameSelect").value = String(reuseGameId);
+					const game = await Api.getGame(reuseGameId);
+					el("fReusePlayersList").innerHTML = game.players.length === 0
+						? `<li>${escapeHtml(t("newgame.reuse_no_players"))}</li>`
+						: game.players.map((p) => `
+							<li><label><input type="checkbox" class="fReusePlayerCheck" value="${escapeHtml(p.name)}" ${checkedNames.includes(p.name) ? "checked" : ""}> ${escapeHtml(p.name)}</label></li>`).join("");
+				} else {
+					el("fPlayerSourceNew").checked = true;
+					el("fReusePlayersBlock").classList.add("hidden");
+				}
+
+				localStorage.setItem(ONBOARDING_DONE_KEY, "1");
+				state.onboardingGuideAddPlayer = true;
+				// Voir le commentaire équivalent dans stepMoney ci-dessus : même
+				// bug de course déjà corrigé là-bas (renderMoneyTypeChoices()
+				// fire-and-forget depuis renderGamesList()) - même parade ici.
+				await renderGamesList();
+				await renderMoneyTypeChoices();
+				const realBtn = document.querySelector(`#moneyTypeChoice .money-choice[data-plugin-id="${moneyChosen.id}"]`);
+				if (realBtn) realBtn.click();
+				setTimeout(() => {
+					el("fDesc").focus();
+					el("fDesc").closest(".panel-card").classList.add("guide-highlight");
+					setTimeout(() => el("fDesc").closest(".panel-card").classList.remove("guide-highlight"), 2500);
+				}, 150);
+			});
+		el("dlgOk").textContent = t("wizard.finish_button");
+		el("dlgCancel").textContent = t("wizard.later_button");
+
+		el("wizPlayerSourceNew").onchange = () => el("wizReusePlayersBlock").classList.add("hidden");
+		el("wizPlayerSourceReuse").onchange = () => el("wizReusePlayersBlock").classList.remove("hidden");
+
+		if (games.length > 0) {
+			el("wizReuseGameSelect").innerHTML = games
+				.map((g) => `<option value="${g.id}">${escapeHtml(g.description || "Partie #" + g.id)}</option>`).join("");
+			el("wizReuseGameSelect").value = String(reuseGameId);
+			el("wizReuseGameSelect").onchange = (e) => {
+				reuseGameId = parseInt(e.target.value, 10);
+				renderChecklist(reuseGameId);
+			};
+			await renderChecklist(reuseGameId);
+		}
 	}
 
 	stepMode();
