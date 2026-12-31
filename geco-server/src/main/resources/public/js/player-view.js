@@ -138,7 +138,20 @@ const params = new URLSearchParams(window.location.search);
 // pas encombrer l'écran d'un joueur dont la partie se déroule normalement.
 const debugLog = [];
 const MAX_DEBUG_LOG_ENTRIES = 100; // borne raisonnable : assez pour reconstituer un incident, jamais une fuite mémoire sur une longue partie
+// Remonté par l'utilisateur (31/12/2026) : "pour les versions release, je
+// souhaite retirer le mode debug" - même mécanisme que app.js (voir son
+// commentaire équivalent). Valeur par défaut true tant que /api/settings n'a
+// pas répondu, cette route restant accessible sans authentification joueur.
+let debugModeEnabled = true;
+fetch("/api/settings").then((r) => r.json()).then((s) => {
+	debugModeEnabled = s.debugModeEnabled !== false;
+	updateDebugBadge();
+}).catch(() => { /* reste au défaut (true) si injoignable */ });
 function pushDebugLog(pLevel, ...pArgs) {
+	// Affiche aussi dans la vraie console, pour ne rien perdre sur un appareil
+	// où elle EST accessible (PC de test, débogage à distance Chrome/Safari).
+	(pLevel === "ERREUR" ? console.error : console.log)(...pArgs);
+	if (!debugModeEnabled) return;
 	const text = pArgs.map((a) => {
 		if (a instanceof Error) return `${a.message}\n${a.stack || ""}`;
 		if (typeof a === "object") { try { return JSON.stringify(a); } catch { return String(a); } }
@@ -146,9 +159,6 @@ function pushDebugLog(pLevel, ...pArgs) {
 	}).join(" ");
 	debugLog.push(`[${new Date().toISOString().slice(11, 19)}] ${pLevel}: ${text}`);
 	if (debugLog.length > MAX_DEBUG_LOG_ENTRIES) debugLog.shift();
-	// Affiche aussi dans la vraie console, pour ne rien perdre sur un appareil
-	// où elle EST accessible (PC de test, débogage à distance Chrome/Safari).
-	(pLevel === "ERREUR" ? console.error : console.log)(...pArgs);
 	updateDebugBadge();
 }
 // Capture tout ce qui, autrement, ne serait JAMAIS visible sur un smartphone
@@ -2682,7 +2692,7 @@ async function startOnce() {
 function updateDebugBadge() {
 	const badge = el("debugLogBadge");
 	if (!badge) return;
-	badge.classList.toggle("hidden", debugLog.length === 0);
+	badge.classList.toggle("hidden", !debugModeEnabled || debugLog.length === 0);
 	badge.textContent = debugLog.length > 0 ? `🐞${debugLog.length}` : "🐞";
 }
 

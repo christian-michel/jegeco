@@ -47,7 +47,23 @@
 // du navigateur quand elle est disponible.
 const debugLog = [];
 const MAX_DEBUG_LOG_ENTRIES = 100;
+// Remonté par l'utilisateur (31/12/2026) : "pour les versions release, je
+// souhaite retirer le mode debug" - ce journal/badge 🐞 (visible par les
+// JOUEURS/animateurs, contrairement à la vraie console du navigateur)
+// tournait jusqu'ici inconditionnellement. Valeur par défaut true tant que
+// GET /api/settings n'a pas encore répondu (privilégie l'affichage en cas de
+// doute, plutôt que de risquer de cacher une vraie erreur pendant cette
+// courte fenêtre) - mise à jour dès que la réponse arrive, voir plus bas.
+// L'effectif vient de GecoServer (RELEASE_BUILD + AppSettings.
+// debugModeOverride) : jamais recalculé indépendamment ici.
+let debugModeEnabled = true;
+fetch("/api/settings").then((r) => r.json()).then((s) => {
+	debugModeEnabled = s.debugModeEnabled !== false;
+	updateDebugBadge();
+}).catch(() => { /* reste au défaut (true) si injoignable */ });
 function pushDebugLog(pLevel, ...pArgs) {
+	(pLevel === "ERREUR" ? console.error : console.log)(...pArgs);
+	if (!debugModeEnabled) return;
 	const text = pArgs.map((a) => {
 		if (a instanceof Error) return `${a.message}\n${a.stack || ""}`;
 		if (typeof a === "object") { try { return JSON.stringify(a); } catch { return String(a); } }
@@ -55,7 +71,6 @@ function pushDebugLog(pLevel, ...pArgs) {
 	}).join(" ");
 	debugLog.push(`[${new Date().toISOString().slice(11, 19)}] ${pLevel}: ${text}`);
 	if (debugLog.length > MAX_DEBUG_LOG_ENTRIES) debugLog.shift();
-	(pLevel === "ERREUR" ? console.error : console.log)(...pArgs);
 	updateDebugBadge();
 }
 window.addEventListener("error", (e) => {
@@ -78,7 +93,7 @@ window.fetch = async (...pArgs) => {
 function updateDebugBadge() {
 	const badge = document.getElementById("debugLogBadge");
 	if (!badge) return;
-	badge.classList.toggle("hidden", debugLog.length === 0);
+	badge.classList.toggle("hidden", !debugModeEnabled || debugLog.length === 0);
 	badge.textContent = debugLog.length > 0 ? `🐞${debugLog.length}` : "🐞";
 }
 function wireDebugPanel() {
@@ -787,6 +802,244 @@ function wireMoneyChoiceClicks() {
 	});
 }
 
+// ============================================================================
+// Assistant d'accueil (31/12/2026) - remonté par l'utilisateur : "je souhaite
+// créer un assistant d'accueil au démarrage de la partie qui permet de
+// proposer les options qui se trouvent dans les paramètres, à savoir la
+// partie sur smartphone, le réglage du son... et le type de partie... Puis
+// je souhaite que le joueur [l'animateur] arrive sur l'écran de la partie
+// toujours via l'assistant et qu'il soit guidé pour ajouter des joueurs."
+// Réutilise le dialogue générique #dlg (voir openDialog()) en enchaînant
+// 3 étapes (même technique que openPlayerQuitDialog : rappeler openDialog()
+// depuis onSubmit() pour passer à l'étape suivante - dlgOpenSeq protège déjà
+// contre une fermeture prématurée, voir le commentaire d'openDialog()).
+// Lancé automatiquement une seule fois par navigateur (localStorage), et
+// relançable à tout moment via le bouton dédié de l'écran "Nouvelle partie".
+// ============================================================================
+const ONBOARDING_DONE_KEY = "geco_onboarding_v1_done";
+
+/** Amène visuellement l'animateur vers "+ Joueur" juste après la création
+ *  d'une partie via l'assistant - voir son appel dans btnNewGame.onclick. */
+function guideAnimatorToAddPlayer() {
+	const isDebt = state.currentGame && (state.currentGame.moneySystem === 1); // Game.MONEY_DEBT
+	if (!isDebt) {
+		const playersTabBtn = document.querySelector('#navGame [data-tab="players"]');
+		if (playersTabBtn) playersTabBtn.click();
+	}
+	const btn = el("btnAddPlayer");
+	btn.scrollIntoView({ behavior: "smooth", block: "center" });
+	btn.classList.add("guide-highlight");
+	setTimeout(() => btn.classList.remove("guide-highlight"), 2500);
+}
+
+function openOnboardingWizard() {
+	const t = window.GecoI18n.t;
+	// Type de monnaie choisi à l'étape 3 (stepMoney), lu par stepPlayers() à
+	// l'étape 4 pour savoir quel bouton ".money-choice" ré-appliquer sur la
+	// VRAIE page une fois l'assistant terminé (voir stepMoney ci-dessous).
+	let moneyChosen = null;
+
+	function stepMode() {
+		const smartphone = mAppSettings.gameMode === "smartphone";
+		openDialog(t("wizard.step_mode_title"), `
+			<p class="galilee-explainer">${escapeHtml(t("wizard.step_mode_intro"))}</p>
+			<div class="field-row">
+				<label class="checkbox-label" style="margin:0;">
+					<input type="radio" name="wizGameMode" id="wizGameModeClassic" value="classique" ${smartphone ? "" : "checked"}>
+					<span data-i18n="settings.game_mode_classic_label">${escapeHtml(t("settings.game_mode_classic_label"))}</span>
+				</label>
+				<label class="checkbox-label" style="margin:0;">
+					<input type="radio" name="wizGameMode" id="wizGameModeSmartphone" value="smartphone" ${smartphone ? "checked" : ""}>
+					<span data-i18n="settings.game_mode_smartphone_label">${escapeHtml(t("settings.game_mode_smartphone_label"))}</span>
+				</label>
+			</div>`,
+			async () => {
+				const mode = document.querySelector("input[name=wizGameMode]:checked").value;
+				mAppSettings.gameMode = mode;
+				if (mCurrentAnimator.role === "ADMIN") {
+					await patchServerSettings({ gameMode: mode });
+				} else {
+					mCurrentAnimator.preferredGameMode = mode;
+					await Api.updateMyPreferences({ preferredLanguage: null, preferredGameMode: mode });
+				}
+				stepSound();
+			});
+		el("dlgOk").textContent = t("wizard.next_button");
+		el("dlgCancel").textContent = t("wizard.later_button");
+	}
+
+	function stepSound() {
+		openDialog(t("wizard.step_sound_title"), `
+			<p class="galilee-explainer">${escapeHtml(t("wizard.step_sound_intro"))}</p>
+			<label class="checkbox-label">
+				<input id="wizSoundMuted" type="checkbox" ${mAppSettings.soundMuted ? "checked" : ""}>
+				<span>${escapeHtml(t("settings.sound_mute_label"))}</span>
+			</label>
+			<label class="field-label" style="margin-top:0.8rem;">${escapeHtml(t("settings.sound_volume_label"))}</label>
+			<div class="field-row" style="align-items:center;">
+				<input id="wizSoundVolume" type="range" min="0" max="100" value="${mAppSettings.soundVolume}" style="flex:1;" ${mAppSettings.soundMuted ? "disabled" : ""}>
+				<button type="button" class="btn btn-small" id="wizTestSound">${escapeHtml(t("settings.sound_test_btn"))}</button>
+			</div>`,
+			async () => {
+				mAppSettings = await patchServerSettings({
+					soundMuted: el("wizSoundMuted").checked,
+					soundVolume: parseInt(el("wizSoundVolume").value, 10),
+				});
+				stepMoney();
+			});
+		el("dlgOk").textContent = t("wizard.next_button");
+		el("dlgCancel").textContent = t("wizard.later_button");
+		el("wizSoundMuted").onchange = () => { el("wizSoundVolume").disabled = el("wizSoundMuted").checked; };
+		el("wizTestSound").onclick = () => playWhistle("start");
+	}
+
+	async function stepMoney() {
+		if (mNewGamePlugins.length === 0) await renderMoneyTypeChoices();
+		let chosen = mNewGamePlugins[0];
+		openDialog(t("wizard.step_money_title"), `
+			<p class="galilee-explainer">${escapeHtml(t("wizard.step_money_intro"))}</p>
+			<div id="wizMoneyChoice" class="money-type-choice"></div>`,
+			async () => {
+				moneyChosen = chosen;
+				stepPlayers();
+			});
+		el("dlgOk").textContent = t("wizard.next_button");
+		el("dlgCancel").textContent = t("wizard.later_button");
+		const container = el("wizMoneyChoice");
+		container.innerHTML = mNewGamePlugins.map((p, i) => {
+			const icon = p.hasBank ? "bank" : (p.hasMoneyMass ? "leaf" : "users");
+			const colorClass = p.hasBank ? "money-debt-color" : (p.hasMoneyMass ? "money-libre-color" : "money-neutral-color");
+			const notReadyNote = p.engineReady ? "" : `<small class="money-choice-not-ready">${escapeHtml(t("newgame.not_playable_yet"))}</small>`;
+			return `
+				<button type="button" class="money-choice ${i === 0 ? "active" : ""} ${p.engineReady ? "" : "money-choice-disabled"}" data-plugin-id="${p.id}">
+					<span class="money-choice-icon ${colorClass}" data-icon="${icon}"></span>
+					<span class="money-choice-text">
+						<strong>${escapeHtml(localize(p.displayName))}</strong>
+						<small>${escapeHtml(localize(p.shortDescription))}</small>
+						${notReadyNote}
+					</span>
+				</button>`;
+		}).join("");
+		renderIcons(container);
+		// Écouteurs scopés à CE conteneur (jamais wireMoneyChoiceClicks(), qui
+		// re-sélectionne TOUS les ".money-choice" du document et ré-attacherait
+		// un second gestionnaire sur les boutons déjà existants de l'écran
+		// "Nouvelle partie" en arrière-plan).
+		container.querySelectorAll(".money-choice").forEach((btn) => {
+			btn.addEventListener("click", () => {
+				const plugin = mNewGamePlugins.find((p) => p.id === btn.dataset.pluginId);
+				if (!plugin) return;
+				chosen = plugin;
+				container.querySelectorAll(".money-choice").forEach((b) => b.classList.remove("active"));
+				btn.classList.add("active");
+			});
+		});
+	}
+
+	// Étape 4/4 - Remonté par l'utilisateur (31/12/2026) : "il peut s'agir soit
+	// d'une nouvelle partie avec de nouveaux joueurs, soit d'une nouvelle partie
+	// avec des joueurs ayant déjà joué une autre partie dans un autre système
+	// monétaire [...] l'assistant doit leur proposer de pouvoir choisir une
+	// nouvelle partie en reprenant les mêmes joueurs de la partie précédente ou
+	// d'une autre partie passée." Réutilise le mécanisme "Reprendre d'une partie
+	// existante" déjà existant sur l'écran "Nouvelle partie" (voir
+	// #fPlayerSourceReuse/#fReuseGameSelect/#fReusePlayersList plus bas dans ce
+	// fichier, et btnNewGame.onclick qui les lit à la création) : cette étape se
+	// contente d'appliquer le choix fait ici sur ces mêmes champs réels (cachés
+	// derrière cette boîte de dialogue, déjà rendus au moins une fois par
+	// renderGamesList() au chargement de la page), jamais de dupliquer la
+	// logique de création elle-même.
+	async function stepPlayers() {
+		const games = await Api.listGames();
+		let reuseGameId = games.length > 0 ? games[games.length - 1].id : null; // la plus récente
+
+		async function renderChecklist(gameId) {
+			const listEl = el("wizReusePlayersList");
+			if (!gameId) { listEl.innerHTML = ""; return; }
+			const game = await Api.getGame(gameId);
+			listEl.innerHTML = game.players.length === 0
+				? `<li>${escapeHtml(t("newgame.reuse_no_players"))}</li>`
+				: game.players.map((p) => `
+					<li><label><input type="checkbox" class="wizReusePlayerCheck" value="${escapeHtml(p.name)}" checked> ${escapeHtml(p.name)}</label></li>`).join("");
+		}
+
+		openDialog(t("wizard.step_players_title"), `
+			<p class="galilee-explainer">${escapeHtml(t("wizard.step_players_intro"))}</p>
+			<div class="field-row" style="margin-bottom:0.6rem;">
+				<label class="checkbox-label" style="margin:0;">
+					<input type="radio" name="wizPlayerSource" id="wizPlayerSourceNew" value="new" checked>
+					<span>${escapeHtml(t("newgame.players_new"))}</span>
+				</label>
+				<label class="checkbox-label" style="margin:0;">
+					<input type="radio" name="wizPlayerSource" id="wizPlayerSourceReuse" value="reuse" ${games.length === 0 ? "disabled" : ""}>
+					<span>${escapeHtml(t("newgame.players_reuse"))}</span>
+				</label>
+			</div>
+			<div id="wizReusePlayersBlock" class="hidden">
+				<label class="field-label">${escapeHtml(t("newgame.reuse_source_label"))}</label>
+				<select id="wizReuseGameSelect" class="field-input"></select>
+				<label class="field-label" style="margin-top:0.6rem;">${escapeHtml(t("newgame.reuse_players_label"))}</label>
+				<ul id="wizReusePlayersList" class="wizard-checklist"></ul>
+			</div>`,
+			async () => {
+				const reuse = el("wizPlayerSourceReuse").checked;
+				// Applique le choix sur le VRAI formulaire (voir commentaire plus
+				// haut) - jamais de nouvelle route, jamais de logique de
+				// soumission dupliquée : btnNewGame.onclick lit ces mêmes champs
+				// tel quel, que l'animateur soit passé par l'assistant ou non.
+				if (reuse) {
+					const checkedNames = [...document.querySelectorAll("#wizReusePlayersList .wizReusePlayerCheck:checked")].map((cb) => cb.value);
+					el("fPlayerSourceReuse").checked = true;
+					el("fReusePlayersBlock").classList.remove("hidden");
+					el("fReuseGameSelect").innerHTML = games
+						.map((g) => `<option value="${g.id}">${escapeHtml(g.description || "Partie #" + g.id)}</option>`).join("");
+					el("fReuseGameSelect").value = String(reuseGameId);
+					const game = await Api.getGame(reuseGameId);
+					el("fReusePlayersList").innerHTML = game.players.length === 0
+						? `<li>${escapeHtml(t("newgame.reuse_no_players"))}</li>`
+						: game.players.map((p) => `
+							<li><label><input type="checkbox" class="fReusePlayerCheck" value="${escapeHtml(p.name)}" ${checkedNames.includes(p.name) ? "checked" : ""}> ${escapeHtml(p.name)}</label></li>`).join("");
+				} else {
+					el("fPlayerSourceNew").checked = true;
+					el("fReusePlayersBlock").classList.add("hidden");
+				}
+
+				localStorage.setItem(ONBOARDING_DONE_KEY, "1");
+				state.onboardingGuideAddPlayer = true;
+				// Voir le commentaire équivalent dans stepMoney ci-dessus : même
+				// bug de course déjà corrigé là-bas (renderMoneyTypeChoices()
+				// fire-and-forget depuis renderGamesList()) - même parade ici.
+				await renderGamesList();
+				await renderMoneyTypeChoices();
+				const realBtn = document.querySelector(`#moneyTypeChoice .money-choice[data-plugin-id="${moneyChosen.id}"]`);
+				if (realBtn) realBtn.click();
+				setTimeout(() => {
+					el("fDesc").focus();
+					el("fDesc").closest(".panel-card").classList.add("guide-highlight");
+					setTimeout(() => el("fDesc").closest(".panel-card").classList.remove("guide-highlight"), 2500);
+				}, 150);
+			});
+		el("dlgOk").textContent = t("wizard.finish_button");
+		el("dlgCancel").textContent = t("wizard.later_button");
+
+		el("wizPlayerSourceNew").onchange = () => el("wizReusePlayersBlock").classList.add("hidden");
+		el("wizPlayerSourceReuse").onchange = () => el("wizReusePlayersBlock").classList.remove("hidden");
+
+		if (games.length > 0) {
+			el("wizReuseGameSelect").innerHTML = games
+				.map((g) => `<option value="${g.id}">${escapeHtml(g.description || "Partie #" + g.id)}</option>`).join("");
+			el("wizReuseGameSelect").value = String(reuseGameId);
+			el("wizReuseGameSelect").onchange = (e) => {
+				reuseGameId = parseInt(e.target.value, 10);
+				renderChecklist(reuseGameId);
+			};
+			await renderChecklist(reuseGameId);
+		}
+	}
+
+	stepMode();
+}
+
 function findConfigFieldDefault(pPlugin, pKey) {
 	if (!Array.isArray(pPlugin.configFields)) return null;
 	const field = pPlugin.configFields.find((f) => f.key === pKey);
@@ -1014,6 +1267,30 @@ async function renderSettingsView() {
 	// tout le serveur.
 	el("settingsGameModeIntro").textContent = t(mCurrentAnimator.role === "ADMIN"
 		? "settings.game_mode_intro" : "settings.game_mode_intro_personal");
+
+	// --- Mode debug (31/12/2026) ---
+	// Remonté par l'utilisateur : "pour les versions release, je souhaite
+	// retirer le mode debug" - voir AppSettings.debugModeOverride/
+	// GecoServer.RELEASE_BUILD. Réglage global du serveur (comme protectionEnabled),
+	// pas une préférence personnelle - réservé à ADMIN comme les Catalogues.
+	el("settingsDebugModePanel").classList.toggle("hidden", !mCurrentAnimator || (mCurrentAnimator.role !== "ADMIN"));
+	if (mCurrentAnimator && (mCurrentAnimator.role === "ADMIN")) {
+		const override = settings.debugModeOverride || "auto";
+		el("settingsDebugModeAuto").checked = override === "auto";
+		el("settingsDebugModeOn").checked = override === "true";
+		el("settingsDebugModeOff").checked = override === "false";
+		document.querySelectorAll("input[name=settingsDebugMode]").forEach((radio) => {
+			radio.onchange = async () => {
+				const value = document.querySelector("input[name=settingsDebugMode]:checked").value;
+				await patchServerSettings({ debugModeOverride: value });
+				// Effet immédiat sur CET écran (badge/journal) sans attendre un
+				// rechargement de page - debugModeEnabled est le même module-level
+				// var utilisée par pushDebugLog() en tête de fichier.
+				debugModeEnabled = value === "auto" ? !mAppSettings.releaseBuild : (value === "true");
+				updateDebugBadge();
+			};
+		});
+	}
 
 	// Multi-session serveur, Phase 2 (21/09/2026) : comptes animateurs -
 	// visibilité déjà posée par applyRoleVisibility() à la connexion, on ne
@@ -1243,11 +1520,17 @@ async function renderSettingsView() {
 	// --- Mises à jour ---
 	// Remonté par un utilisateur : vérification en lecture seule uniquement -
 	// jamais de téléchargement ni d'installation automatique, voir
-	// UpdateCheckService côté serveur. L'animateur fournit sa propre adresse
-	// (encore inconnue au moment de l'écriture de ce code) et garde la main sur
-	// la suite.
+	// UpdateCheckService côté serveur. L'animateur garde la main sur la suite.
+	// Remonté par l'utilisateur (31/12/2026) : "je souhaite que ce champ soit
+	// préremplie mais toujours éditable avec l'URL GitHub de la dernière
+	// version release" - préremplissage SIMPLE affichage (jamais enregistré
+	// tant que l'animateur n'a pas lui-même cliqué "Enregistrer", comme tous
+	// les autres préremplissages de ce projet) de l'API GitHub native
+	// (comprise nativement par UpdateCheckService depuis ce même chantier),
+	// uniquement si aucune URL n'a encore été configurée.
+	const DEFAULT_UPDATE_CHECK_URL = "https://api.github.com/repos/christian-michel/jegeco/releases/latest";
 	el("settingsCurrentVersion").textContent = settings.currentVersion || "—";
-	el("settingsUpdateCheckUrl").value = settings.updateCheckUrl || "";
+	el("settingsUpdateCheckUrl").value = settings.updateCheckUrl || DEFAULT_UPDATE_CHECK_URL;
 
 	el("btnSaveUpdateUrl").onclick = async () => {
 		const url = el("settingsUpdateCheckUrl").value.trim();
@@ -3355,8 +3638,11 @@ async function renderConnect() {
 	showView("view-connect");
 	el("navHome").classList.remove("hidden");
 	el("navGame").classList.add("hidden");
+	// Accessible uniquement depuis Paramètres (31/12/2026, plus de bouton
+	// dédié dans la barre latérale) - on garde "Paramètres" actif, le bouton
+	// "← Retour aux paramètres" de cette vue ramène vers renderSettingsView().
 	document.querySelectorAll("#navHome .active").forEach((b) => b.classList.remove("active"));
-	el("navConnect").classList.add("active");
+	el("navSettings").classList.add("active");
 
 	const container = el("connectAddresses");
 	container.innerHTML = '<p style="color:var(--text-dim)">Détection des adresses réseau...</p>';
@@ -4493,6 +4779,7 @@ async function patchServerSettings(pPartialUpdate) {
 		defaultLanguage: current.defaultLanguage, soundMuted: current.soundMuted,
 		soundVolume: current.soundVolume, updateCheckUrl: current.updateCheckUrl,
 		protectionEnabled: current.protectionEnabled, gameMode: current.gameMode,
+		debugModeOverride: current.debugModeOverride,
 		...pPartialUpdate,
 	};
 	await Api.updateSettings(merged);
@@ -6636,8 +6923,12 @@ function bindActions() {
 		btn.addEventListener("click", () => renderGamesList());
 	});
 
-	// Bouton "Connexion joueurs" (étape 3, Phase A).
-	el("navConnect").addEventListener("click", () => renderConnect());
+	// "Connexion joueurs" (étape 3, Phase A) n'est plus un item de la barre
+	// latérale (31/12/2026, retiré car redondant en apparence avec le QR
+	// "Inviter" propre à chaque partie) - accessible depuis le bouton
+	// "Diagnostic réseau" des Paramètres, avec un retour symétrique.
+	el("btnOpenNetworkDiag").addEventListener("click", () => renderConnect());
+	el("btnBackToSettingsFromConnect").addEventListener("click", () => renderSettingsView());
 
 	// Documentation : accessible depuis l'accueil ET pendant une partie (l'animateur
 	// peut vouloir s'y référer à tout moment), d'où deux boutons distincts appelant
@@ -6718,7 +7009,19 @@ function bindActions() {
 			document.querySelectorAll("#navGame .active").forEach((b) => b.classList.remove("active"));
 			btn.classList.add("active");
 			showView("view-game");
-			if (state.currentGame) startTurnTimer(state.currentGame); // relance si on revenait de la vue rapport
+			// Bug trouvé le 31/12/2026 en testant l'assistant d'accueil (celui-ci
+			// amène l'animateur sur cet onglet juste après la création d'une partie
+			// libre/troc, via guideAnimatorToAddPlayer()) : cet appel n'était pas
+			// gardé par le même test "started" que renderGameDetail() plus haut
+			// (voir son commentaire "le chrono ne doit être visible/actif qu'une
+			// fois la partie explicitement démarrée") - pour une partie jamais
+			// démarrée, game.turnStartedAtEpochMs vaut 0, donc un temps écoulé
+			// énorme (epoch 1970) et un temps restant immédiatement nul :
+			// déclenchait aussitôt le sifflet de fin de tour ET l'ouverture
+			// automatique de l'assistant de fin de tour (ex. "Décès", 0 joueur)
+			// au moindre clic sur "Joueurs"/"Événements", avant même d'avoir
+			// cliqué "Démarrer la partie".
+			if (state.currentGame && state.currentGame.turnStartedAtEpochMs > 0) startTurnTimer(state.currentGame); // relance si on revenait de la vue rapport
 			const tab = btn.dataset.tab;
 			document.querySelectorAll(".game-layout > .panel-card").forEach((panel) => panel.classList.remove("hidden"));
 			if (tab === "players") document.querySelector(".game-layout > .panel-card:nth-child(2)").classList.add("hidden");
@@ -6779,6 +7082,11 @@ function bindActions() {
 		updateNewGameSummary();
 	});
 
+	// Remonté par l'utilisateur (31/12/2026) : relance manuelle de l'assistant
+	// d'accueil (voir openOnboardingWizard()) - toujours disponible, pas
+	// seulement au tout premier lancement.
+	el("btnRelaunchOnboarding").onclick = () => openOnboardingWizard();
+
 	el("btnNewGame").onclick = async () => {
 		// Garde-fou (le bouton est déjà désactivé dans ce cas, voir
 		// selectMoneyChoice() - ceci protège contre un appel direct malgré tout,
@@ -6832,7 +7140,15 @@ function bindActions() {
 				await Api.addPlayer(game.id, name);
 			}
 		}
-		renderGameDetail(game.id);
+		await renderGameDetail(game.id);
+		// Remonté par l'utilisateur (31/12/2026) : "je souhaite que le joueur
+		// [l'animateur] arrive sur l'écran de la partie toujours via l'assistant
+		// et qu'il soit guidé pour ajouter des joueurs" - voir
+		// openOnboardingWizard(), seul endroit qui pose ce drapeau.
+		if (state.onboardingGuideAddPlayer) {
+			state.onboardingGuideAddPlayer = false;
+			guideAnimatorToAddPlayer();
+		}
 	};
 
 	el("btnAddPlayer").onclick = () => {
@@ -7138,6 +7454,12 @@ async function initAppAfterAuth() {
 	await refreshAppSettings();
 	applyEffectiveGameModeOverride();
 	safeInit("renderGamesList", renderGamesList);
+	// Remonté par l'utilisateur (31/12/2026) : "assistant d'accueil au
+	// démarrage" - lancé automatiquement une seule fois par navigateur (voir
+	// ONBOARDING_DONE_KEY), relançable ensuite à tout moment via le bouton
+	// dédié de l'écran "Nouvelle partie" (voir btnRelaunchOnboarding).
+	if (!localStorage.getItem(ONBOARDING_DONE_KEY))
+		openOnboardingWizard();
 }
 
 (async () => {

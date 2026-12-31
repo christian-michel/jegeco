@@ -47,6 +47,17 @@ public class AppSettings
 	public static final String GAME_MODE_CLASSIC = "classique"; //$NON-NLS-1$
 	public static final String GAME_MODE_SMARTPHONE = "smartphone"; //$NON-NLS-1$
 	private String mGameMode = GAME_MODE_SMARTPHONE;
+	// Remonté par l'utilisateur (31/12/2026) : le journal d'erreurs/badge 🐞
+	// (voir pushDebugLog() dans app.js/player-view.js) tournait jusqu'ici en
+	// permanence, qu'on soit en développement (run.sh) ou dans un paquet
+	// installé (.exe/.deb/...) - souhait explicite de pouvoir le désactiver
+	// pour les versions release. null = automatique (suit GecoServer.
+	// RELEASE_BUILD, lui-même posé par la variable d'environnement
+	// GECO_RELEASE_BUILD que seuls les paquets CI définissent, jamais
+	// run.sh) ; "true"/"false" = forçage explicite par l'animateur depuis
+	// l'écran Paramètres, prioritaire sur RELEASE_BUILD (utile pour
+	// diagnostiquer un bug signalé sur une installation release).
+	private String mDebugModeOverride;
 
 	public AppSettings(final Path pFile)
 	{
@@ -70,6 +81,8 @@ public class AppSettings
 			mProtectionEnabled = data.protectionEnabled;
 			if ((data.gameMode != null) && (GAME_MODE_CLASSIC.equals(data.gameMode) || GAME_MODE_SMARTPHONE.equals(data.gameMode)))
 				mGameMode = data.gameMode;
+			if ("true".equals(data.debugModeOverride) || "false".equals(data.debugModeOverride)) //$NON-NLS-1$ //$NON-NLS-2$
+				mDebugModeOverride = data.debugModeOverride;
 		}
 		catch (final IOException e)
 		{
@@ -91,6 +104,7 @@ public class AppSettings
 			data.updateCheckUrl = mUpdateCheckUrl;
 			data.protectionEnabled = mProtectionEnabled;
 			data.gameMode = mGameMode;
+			data.debugModeOverride = mDebugModeOverride;
 			new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(mFile.toFile(), data);
 		}
 		catch (final IOException e)
@@ -173,6 +187,20 @@ public class AppSettings
 		save();
 	}
 
+	/** null (automatique) ou "true"/"false" (forçage explicite). */
+	public String getDebugModeOverride()
+	{
+		return mDebugModeOverride;
+	}
+
+	/** "true"/"false" pour forcer, toute autre valeur (dont "auto"/null) revient à l'automatique. */
+	public void setDebugModeOverride(final String pDebugModeOverride)
+	{
+		mDebugModeOverride = ("true".equals(pDebugModeOverride) || "false".equals(pDebugModeOverride)) //$NON-NLS-1$ //$NON-NLS-2$
+				? pDebugModeOverride : null;
+		save();
+	}
+
 	// Simple structure de (dé)sérialisation JSON - volontairement minimale.
 	private static class Data
 	{
@@ -182,5 +210,6 @@ public class AppSettings
 		public String updateCheckUrl;
 		public boolean protectionEnabled;
 		public String gameMode;
+		public String debugModeOverride;
 	}
 }

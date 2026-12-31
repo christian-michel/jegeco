@@ -76,9 +76,24 @@ body.money-troc .logo-mark { background: var(--text-dim); }
 	font-size: 0.85rem; font-family: inherit; cursor: pointer; text-align: left;
 }
 .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
-.nav-item.active { background: var(--accent-debt); color: #fff; }
-body.money-libre .nav-item.active { background: var(--accent-libre); }
-body.money-troc .nav-item.active { background: var(--text-dim); }
+/* Remonté par l'utilisateur (31/12/2026) : l'item de menu déjà actif
+   (pastille de couleur sur fond sombre, même langage visuel que le survol)
+   était trop peu contrasté pour qu'on voie au premier coup d'œil où l'on se
+   trouve. Remplacé par un fond quasi blanc (--content-bg, celui du panneau
+   de droite) + texte presque noir (--text) - ET une marge négative à droite
+   qui fait déborder l'item jusqu'au bord de la sidebar, pour qu'il semble
+   "fusionner" avec le panneau de contenu juste à côté plutôt que flotter
+   dans la sidebar sombre. La couleur d'accent du système monétaire en cours
+   (bleu dette / vert libre / gris troc, inchangée) devient un liseré de 4px
+   sur le bord gauche plutôt que tout le fond. */
+.nav-item.active {
+	background: var(--content-bg); color: var(--text); font-weight: 600;
+	margin-right: -1rem; padding-right: calc(0.75rem + 1rem);
+	border-radius: 10px 0 0 10px;
+	box-shadow: inset 4px 0 0 var(--accent-debt);
+}
+body.money-libre .nav-item.active { box-shadow: inset 4px 0 0 var(--accent-libre); }
+body.money-troc .nav-item.active { box-shadow: inset 4px 0 0 var(--text-dim); }
 .nav-item.nav-disabled { opacity: 0.4; cursor: not-allowed; }
 .nav-item.nav-disabled:hover { background: none; color: var(--sidebar-text); }
 .nav-icon svg, .stat-icon svg, .money-choice-icon svg { width: 18px; height: 18px; display: block; }
@@ -418,6 +433,10 @@ dialog input[type="checkbox"], dialog input[type="radio"] { width: auto; padding
 	.sidebar-logo { margin-bottom: 0; margin-right: 1rem; }
 	.sidebar-nav { flex-direction: row; }
 	.nav-item { white-space: nowrap; }
+	/* Le débordement "fusionné avec le panneau de droite" n'a de sens que
+	   pour une sidebar verticale accolée au contenu - en ligne horizontale
+	   (ci-dessus), il ferait juste chevaucher l'item suivant. */
+	.nav-item.active { margin-right: 0; padding-right: 0.75rem; border-radius: 10px; }
 	.nav-sep { display: none; }
 	.sidebar-footer, #connStatus { display: none; }
 	.content { padding: 1.25rem; }
@@ -658,4 +677,21 @@ body.money-troc .panel-actions .btn.active-mode { background: var(--text-dim); }
 	padding: 0.8rem 1rem; margin: 0; max-height: 60vh; overflow-y: auto;
 	white-space: pre-wrap; word-break: break-word; width: 100%; max-width: 480px;
 	border-bottom-left-radius: 14px; border-bottom-right-radius: 14px;
+}
+
+/* Remonté par l'utilisateur (31/12/2026, assistant d'accueil) : mise en avant
+   ponctuelle d'un élément (le champ "Nom de la partie", le bouton "+ Joueur")
+   juste après que l'assistant y a amené l'animateur - un halo bref plutôt
+   qu'un changement permanent, retiré après 2.5s (voir guideAnimatorToAddPlayer()
+   et la dernière étape d'openOnboardingWizard() dans app.js). */
+.guide-highlight {
+	outline: 3px solid var(--accent-debt); outline-offset: 3px;
+	border-radius: 10px; transition: outline-color 0.3s;
+	animation: guideHighlightPulse 1.2s ease-in-out 2;
+}
+body.money-libre .guide-highlight { outline-color: var(--accent-libre); }
+body.money-troc .guide-highlight { outline-color: var(--text-dim); }
+@keyframes guideHighlightPulse {
+	0%, 100% { outline-offset: 3px; }
+	50% { outline-offset: 6px; }
 }

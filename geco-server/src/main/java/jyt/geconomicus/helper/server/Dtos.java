@@ -412,8 +412,11 @@ public class Dtos
 	// Corps de requête pour PUT /api/settings (écran Paramètres). gameMode :
 	// "classique" ou "smartphone" (voir AppSettings.GAME_MODE_*) - absent/null
 	// laisse la valeur actuelle inchangée, comme defaultLanguage/updateCheckUrl.
+	// debugModeOverride : "true"/"false" pour forcer le mode debug, "auto" (ou
+	// absent/null) pour revenir au comportement automatique suivant
+	// GecoServer.RELEASE_BUILD - voir AppSettings.setDebugModeOverride().
 	public record UpdateSettingsRequest(String defaultLanguage, boolean soundMuted, int soundVolume,
-			String updateCheckUrl, boolean protectionEnabled, String gameMode)
+			String updateCheckUrl, boolean protectionEnabled, String gameMode, String debugModeOverride)
 	{
 	}
 

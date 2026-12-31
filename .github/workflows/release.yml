@@ -217,6 +217,7 @@ jobs:
             --input dist-input \
             --main-jar geco-server.jar \
             --main-class jyt.geconomicus.helper.server.GecoServer \
+            --java-options "-DGECO_RELEASE_BUILD=true" \
             --name Geconomicus \
             --app-version "${{ needs.prepare.outputs.app_version }}" \
             --vendor "Projet jegeco" \
@@ -240,6 +241,7 @@ jobs:
             --input dist-input \
             --main-jar geco-server.jar \
             --main-class jyt.geconomicus.helper.server.GecoServer \
+            --java-options "-DGECO_RELEASE_BUILD=true" \
             --name Geconomicus \
             --app-version "${{ needs.prepare.outputs.app_version }}" \
             --vendor "Projet jegeco" \
@@ -263,6 +265,7 @@ jobs:
             --input dist-input \
             --main-jar geco-server.jar \
             --main-class jyt.geconomicus.helper.server.GecoServer \
+            --java-options "-DGECO_RELEASE_BUILD=true" \
             --name Geconomicus \
             --app-version "${{ needs.prepare.outputs.app_version }}" \
             --icon "$ICON_PATH" \

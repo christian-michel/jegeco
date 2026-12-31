@@ -60,6 +60,20 @@ public class GecoServer
 	// affiché au vendeur (voir QR_VALIDITY_SECONDS dans player-view.js).
 	private static final long TRADE_OFFER_TTL_MS = 90_000;
 
+	// Remonté par l'utilisateur (31/12/2026) : désactiver le mode debug (journal
+	// d'erreurs/badge 🐞 côté client, voir pushDebugLog() dans app.js/
+	// player-view.js) pour les versions release, qu'un animateur peut toujours
+	// réactiver ponctuellement depuis Paramètres (voir AppSettings.
+	// mDebugModeOverride). "Release" est détecté via une PROPRIÉTÉ SYSTÈME JVM
+	// (pas une variable d'environnement : jpackage n'a aucun moyen natif de
+	// positionner une variable d'environnement pour le launcher, alors que
+	// --java-options "-DGECO_RELEASE_BUILD=true" est le mécanisme standard pour
+	// passer un flag au JVM empaqueté) - posée UNIQUEMENT par les paquets du
+	// pipeline CI (.github/workflows/release.yml) et par geconomicus.sh dans le
+	// Flatpak, jamais par run.sh en développement ni en lançant le .jar nu à la
+	// main (ces deux chemins restent donc en mode debug automatique).
+	private static final boolean RELEASE_BUILD = "true".equalsIgnoreCase(System.getProperty("GECO_RELEASE_BUILD")); //$NON-NLS-1$ //$NON-NLS-2$
+
 	// Connexions WebSocket actives, pour diffuser les mises à jour en temps réel.
 	// ConcurrentHashMap.newKeySet() : plusieurs clients peuvent se (dé)connecter en parallèle
 	// (un thread Javalin par requête), il faut donc une structure thread-safe.
@@ -606,14 +620,21 @@ public class GecoServer
 			}
 		});
 
-		pApp.get("/api/settings", ctx -> ctx.json(java.util.Map.of( //$NON-NLS-1$
-				"defaultLanguage", mAppSettings.getDefaultLanguage(), //$NON-NLS-1$
-				"soundMuted", mAppSettings.isSoundMuted(), //$NON-NLS-1$
-				"soundVolume", mAppSettings.getSoundVolume(), //$NON-NLS-1$
-				"updateCheckUrl", mAppSettings.getUpdateCheckUrl(), //$NON-NLS-1$
-				"protectionEnabled", mAppSettings.isProtectionEnabled(), //$NON-NLS-1$
-				"gameMode", mAppSettings.getGameMode(), //$NON-NLS-1$
-				"currentVersion", AppVersion.CURRENT))); //$NON-NLS-1$
+		pApp.get("/api/settings", ctx -> { //$NON-NLS-1$
+			final String debugOverride = mAppSettings.getDebugModeOverride();
+			final boolean debugModeEnabled = debugOverride != null ? "true".equals(debugOverride) : !RELEASE_BUILD; //$NON-NLS-1$
+			ctx.json(java.util.Map.ofEntries( //$NON-NLS-1$
+					java.util.Map.entry("defaultLanguage", mAppSettings.getDefaultLanguage()), //$NON-NLS-1$
+					java.util.Map.entry("soundMuted", mAppSettings.isSoundMuted()), //$NON-NLS-1$
+					java.util.Map.entry("soundVolume", mAppSettings.getSoundVolume()), //$NON-NLS-1$
+					java.util.Map.entry("updateCheckUrl", mAppSettings.getUpdateCheckUrl()), //$NON-NLS-1$
+					java.util.Map.entry("protectionEnabled", mAppSettings.isProtectionEnabled()), //$NON-NLS-1$
+					java.util.Map.entry("gameMode", mAppSettings.getGameMode()), //$NON-NLS-1$
+					java.util.Map.entry("currentVersion", AppVersion.CURRENT), //$NON-NLS-1$
+					java.util.Map.entry("releaseBuild", RELEASE_BUILD), //$NON-NLS-1$
+					java.util.Map.entry("debugModeOverride", debugOverride == null ? "auto" : debugOverride), //$NON-NLS-1$ //$NON-NLS-2$
+					java.util.Map.entry("debugModeEnabled", debugModeEnabled))); //$NON-NLS-1$
+		});
 
 		pApp.put("/api/settings", ctx -> { //$NON-NLS-1$
 			final Dtos.UpdateSettingsRequest req = ctx.bodyAsClass(Dtos.UpdateSettingsRequest.class);
@@ -626,6 +647,8 @@ public class GecoServer
 			mAppSettings.setProtectionEnabled(req.protectionEnabled());
 			if (req.gameMode() != null)
 				mAppSettings.setGameMode(req.gameMode());
+			if (req.debugModeOverride() != null)
+				mAppSettings.setDebugModeOverride(req.debugModeOverride());
 			ctx.status(204);
 		});
 

@@ -179,6 +179,9 @@ msgstr "Partie source"
 msgid "newgame.reuse_players_label"
 msgstr "Joueurs à reprendre"
 
+msgid "newgame.reuse_no_players"
+msgstr "Cette partie n'a aucun joueur."
+
 msgid "newgame.submit_btn"
 msgstr "Créer la partie →"
 
@@ -1430,6 +1433,72 @@ msgstr "Mode de jeu"
 
 msgid "settings.game_mode_intro"
 msgstr "Choisissez comment se jouent les échanges entre joueurs : avec les cartes et jetons physiques habituels, ou avec le smartphone de chaque joueur."
+
+# ============ Diagnostic réseau (31/12/2026, ex-"Connexion joueurs" de la barre latérale) ============
+msgid "settings.network_diag_title"
+msgstr "Diagnostic réseau"
+
+msgid "settings.network_diag_intro"
+msgstr "Vérifiez quelle adresse réseau utiliser pour que les smartphones des joueurs puissent joindre ce serveur (indépendamment de toute partie précise)."
+
+msgid "settings.network_diag_button"
+msgstr "Vérifier la connexion réseau"
+
+msgid "connect.back_to_settings"
+msgstr "← Retour aux paramètres"
+
+# ============ Mode debug (31/12/2026, désactivable en release) ============
+msgid "settings.debug_mode_title"
+msgstr "Mode debug"
+
+msgid "settings.debug_mode_intro"
+msgstr "Journal d'erreurs et badge 🐞 visibles par l'animateur et les joueurs en cas d'anomalie."
+
+msgid "settings.debug_mode_auto_label"
+msgstr "Automatique (désactivé dans les versions release)"
+
+msgid "settings.debug_mode_on_label"
+msgstr "Toujours activé"
+
+msgid "settings.debug_mode_off_label"
+msgstr "Toujours désactivé"
+
+# ============ Assistant d'accueil (31/12/2026) ============
+msgid "wizard.relaunch_button"
+msgstr "🧭 Assistant de démarrage"
+
+msgid "wizard.next_button"
+msgstr "Suivant →"
+
+msgid "wizard.finish_button"
+msgstr "Terminer et créer la partie"
+
+msgid "wizard.later_button"
+msgstr "Plus tard"
+
+msgid "wizard.step_mode_title"
+msgstr "Assistant de démarrage (1/4) — Mode de jeu"
+
+msgid "wizard.step_mode_intro"
+msgstr "Comment allez-vous jouer ? Avec les cartes et jetons physiques habituels, ou avec le smartphone de chaque joueur."
+
+msgid "wizard.step_sound_title"
+msgstr "Assistant de démarrage (2/4) — Son"
+
+msgid "wizard.step_sound_intro"
+msgstr "Réglez le coup de sifflet qui annonce le début et la fin de chaque tour."
+
+msgid "wizard.step_money_title"
+msgstr "Assistant de démarrage (3/4) — Type de partie"
+
+msgid "wizard.step_money_intro"
+msgstr "Par quel système monétaire souhaitez-vous commencer ? Vous pourrez créer d'autres parties avec les autres systèmes ensuite."
+
+msgid "wizard.step_players_title"
+msgstr "Assistant de démarrage (4/4) — Joueurs"
+
+msgid "wizard.step_players_intro"
+msgstr "De nouveaux joueurs, ou les mêmes joueurs qu'une partie précédente (pour comparer plusieurs systèmes monétaires avec le même groupe) ?"
 
 msgid "settings.game_mode_classic_label"
 msgstr "Classique (cartes et jetons physiques)"

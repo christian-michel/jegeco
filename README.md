@@ -11,6 +11,43 @@ d'en comparer concrètement les effets.
 📖 **Règles officielles du jeu** : https://geconomicus.glibre.org/rules.html
 📖 **Théorie Relative de la Monnaie (TRM)** : https://trm.creationmonetaire.info/
 
+## Aperçu
+
+**Côté animateur** — un tableau de bord par système d'échange (ici en mode
+smartphone : masse monétaire en monnaie libre, biens en circulation en troc,
+crédits/intérêts en dette) :
+
+| Monnaie dette | Monnaie libre (June) | Troc |
+|---|---|---|
+| ![Tableau de bord dette](docs/images/web/tableau-de-bord-dette.png) | ![Tableau de bord libre](docs/images/web/tableau-de-bord-libre.png) | ![Tableau de bord troc](docs/images/web/tableau-de-bord-troc.png) |
+
+![Écran de création d'une partie](docs/images/web/nouvelle-partie.png)
+
+**Côté joueur, sur son propre smartphone** — solde et classement en temps
+réel, inventaire de cartes avec leurs illustrations :
+
+| Accueil (dette) | Accueil (libre) | Mes cartes (dette) | Mes cartes (troc) |
+|---|---|---|---|
+| ![Accueil joueur, dette](docs/images/smartphone/dette-accueil.png) | ![Accueil joueur, libre](docs/images/smartphone/libre-accueil.png) | ![Cartes du joueur, dette](docs/images/smartphone/dette-cartes.png) | ![Cartes du joueur, troc](docs/images/smartphone/troc-cartes.png) |
+
+## Téléchargements
+
+Pas envie de compiler ? Des paquets prêts à l'emploi sont publiés **automatiquement
+à chaque fusion sur `main`** sur la page **[Releases](https://github.com/christian-michel/jegeco/releases)**
+(numéro de version incrémenté tout seul, aucune manipulation manuelle requise) :
+
+| Système | Paquet |
+|---|---|
+| Windows | `.exe` (installeur) |
+| macOS | `.dmg` |
+| Linux (Debian/Ubuntu) | `.deb` |
+| Linux (Fedora/openSUSE/RHEL) | `.rpm` |
+| Linux (toutes distributions) | `.AppImage` (portable, aucune installation requise) ou `.flatpak` |
+| Java 21 LTS déjà installé (tous systèmes) | `.jar` (`java -jar Geconomicus-*.jar`) - seul format sans JVM embarquée |
+
+👉 **[Dernière version](https://github.com/christian-michel/jegeco/releases/latest)**
+— les versions candidates (ex. `v1.0.0-rc1`) sont marquées comme pré-version.
+
 ## Fonctionnalités
 
 - **Trois systèmes d'échange jouables** : monnaie dette, monnaie libre (avec un
@@ -77,24 +114,6 @@ java -jar geco-app/target/gecohelper.jar
 
 👉 Voir **[docs/02-installation.md](docs/02-installation.md)** pour le guide complet
 (prérequis, détail des scripts, dépannage).
-
-## Téléchargements
-
-Pas envie de compiler ? Des paquets prêts à l'emploi sont publiés **automatiquement
-à chaque fusion sur `main`** sur la page **[Releases](https://github.com/christian-michel/jegeco/releases)**
-(numéro de version incrémenté tout seul, aucune manipulation manuelle requise) :
-
-| Système | Paquet |
-|---|---|
-| Windows | `.exe` (installeur) |
-| macOS | `.dmg` |
-| Linux (Debian/Ubuntu) | `.deb` |
-| Linux (Fedora/openSUSE/RHEL) | `.rpm` |
-| Linux (toutes distributions) | `.AppImage` (portable, aucune installation requise) ou `.flatpak` |
-| Java 21 LTS déjà installé (tous systèmes) | `.jar` (`java -jar Geconomicus-*.jar`) - seul format sans JVM embarquée |
-
-👉 **[Dernière version](https://github.com/christian-michel/jegeco/releases/latest)**
-— les versions candidates (ex. `v1.0.0-rc1`) sont marquées comme pré-version.
 
 ## Documentation
 
