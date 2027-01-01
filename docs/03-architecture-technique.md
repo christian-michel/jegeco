@@ -4831,14 +4831,49 @@ Flatpak, un seul reproduit et corrigé avec certitude** :
   jamais mise en avant depuis l'assistant lui-même.
 - Assistant, étape 3/4 ("le choix du type de partie [...] est incomplet et
   ne permet pas de choisir son type de partie à jouer") et bouton
-  "Terminer et créer la partie" (sans effet visible) : **non reproduits**
-  malgré plusieurs scénarios Playwright (serveur neuf, mode smartphone,
-  reprise d'une partie existante) - les 3 types de monnaie s'affichent et
-  se sélectionnent correctement à chaque essai, et "Terminer" ferme
-  toujours la boîte et crée la partie. Hypothèses à vérifier avec
-  l'utilisateur avant de risquer un correctif à l'aveugle : un plugin
-  monétaire désactivé via Paramètres (réduirait le choix affiché à 1 ou 2
-  types, expliquant "incomplet") ; taille d'écran/navigateur particulier
-  (le `<dialog>` HTML n'a pas de hauteur maximale explicite - son
-  débordement est géré par le comportement par défaut du navigateur,
-  jamais testé sur un petit écran réel).
+  "Terminer et créer la partie" (sans effet visible) : d'abord non
+  reproduits malgré plusieurs scénarios Playwright (serveur neuf, mode
+  smartphone, reprise d'une partie existante, lancés tous via `mvn`/
+  `java -jar` depuis la racine du dépôt) - relancé après une précision de
+  l'utilisateur ("aucun choix ne s'affiche [...]", confirmé sur ordinateur/
+  grand écran/navigateur classique, excluant un problème d'affichage) :
+  **un seul et même bug réel trouvé, racine du packaging multi-architecture
+  de ce même jour** (voir plus haut). `GecoServer.main()` chargeait les
+  manifestes des 3 systèmes fournis par défaut (dette/libre/troc) depuis
+  `"./plugins"` (chemin RELATIF au dossier de travail du processus) : valide
+  uniquement quand `run.sh` force ce dossier de travail à la racine du dépôt
+  (ce qui explique pourquoi jamais reproduit en environnement de
+  développement) - jamais pour un paquet jpackage/Flatpak/Arch lancé depuis
+  une icône graphique (dossier de travail imprévisible), ET de toute façon
+  AUCUN format empaqueté ne copie jamais le dossier `plugins/` du dépôt dans
+  son contenu installé (vérifié dans `.github/workflows/release.yml` : seul
+  `geco-server.jar` est copié dans `dist-input`) - les 3 systèmes étaient
+  donc introuvables dans TOUS les formats empaquetés, sans exception,
+  depuis l'origine de cette fonctionnalité (jamais une régression de ce
+  chantier de packaging lui-même). Conséquence en cascade : `mNewGamePlugins`
+  vide → aucune carte affichée à l'étape 3/4 (malgré le garde-fou
+  `if (mNewGamePlugins.length === 0) await renderMoneyTypeChoices();`, qui
+  réinterroge bien le serveur mais reçoit une liste toujours vide) →
+  `moneyChosen` reste `undefined` → l'étape 4/4 lève
+  `TypeError: Cannot read properties of undefined (reading 'id')` sur
+  `moneyChosen.id`, exception non rattrapée car levée APRÈS que `onSubmit`
+  de l'étape 3/4 ait déjà resolved sans attendre `stepPlayers()` (JS
+  "fire-and-forget" - jamais catché par le `try/catch` d'`openDialog()`,
+  qui n'attend que la PREMIÈRE étape) → la boîte de dialogue ne se ferme
+  jamais, symptôme "Terminer ne fait rien". Corrigé dans `GecoServer.java`
+  (`resolvePluginsDirectory()`/`seedBuiltinPluginsIfMissing()`) : utilise
+  `"./plugins"` tel quel s'il existe (dépôt source, inchangé), sinon bascule
+  vers `~/.geconomicus-plugins` (stable, indépendant du dossier de travail)
+  et y recopie une seule fois les 3 manifestes par défaut depuis des
+  ressources désormais embarquées dans le jar
+  (`geco-server/src/main/resources/builtin-plugins/`, simple copie de
+  `plugins/` - fiable dans tous les formats, exactement comme `public/`
+  l'est déjà pour le front). Vérifié en lançant RÉELLEMENT le jar packagé
+  depuis un dossier de travail hors du dépôt (simulation d'un lancement par
+  icône) : AVANT correctif, `GET /api/plugins` répondait `[]` ; APRÈS,
+  "Plugins charges : 3" au démarrage, les 3 manifestes recopiés dans
+  `~/.geconomicus-plugins/{dette,libre,troc}/`, et un parcours Playwright
+  complet de l'assistant (3 choix affichés à l'étape 3/4, "Terminer" ferme
+  la boîte et crée la partie) - confirmé aussi que ce correctif ne modifie
+  rien en environnement de développement (dossier `./plugins` du dépôt
+  toujours prioritaire, 108 tests toujours verts).
