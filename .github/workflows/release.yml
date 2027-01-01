@@ -451,15 +451,7 @@ jobs:
   # ------------------------------------------------------------------
   flatpak:
     needs: [prepare, build-jar]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-latest
-            arch: x86_64
-          - runner: ubuntu-24.04-arm
-            arch: aarch64
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     container:
       image: bilelmoussaoui/flatpak-github-actions:freedesktop-23.08
       options: --privileged
@@ -476,15 +468,76 @@ jobs:
 
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: Geconomicus-${{ needs.prepare.outputs.app_version }}-${{ matrix.arch }}.flatpak
+          bundle: Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.flatpak
           manifest-path: flatpak/org.jegeco.Geconomicus.yml
-          arch: ${{ matrix.arch }}
+          arch: x86_64
           cache: false
 
       - name: Téléverse le paquet Flatpak comme artefact temporaire
         uses: actions/upload-artifact@v4
         with:
-          name: packages-flatpak-${{ matrix.arch }}
+          name: packages-flatpak-x86_64
+          path: "*.flatpak"
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------
+  # Flatpak ARM64 (aarch64), à part du job x86_64 ci-dessus : l'image Docker
+  # utilisée par le job x86_64 (bilelmoussaoui/flatpak-github-actions,
+  # utilisée par l'action flatpak-builder officielle elle-même) n'existe
+  # QU'en amd64 - confirmé le 01/01/2027 par le tout premier run réel de ce
+  # pipeline sur cette branche ("no matching manifest for linux/arm64/v8 in
+  # the manifest list entries"), pas une simple hypothèse. Reconstruit donc
+  # ici manuellement SANS conteneur ni action composite : flatpak/
+  # flatpak-builder installés directement sur le runner ARM64 natif
+  # (ubuntu-24.04-arm, paquets apt standards, disponibles nativement sur
+  # cette architecture), runtime/SDK freedesktop + extension JDK 21
+  # récupérés depuis Flathub pour cette même architecture, puis
+  # flatpak-builder + build-bundle appelés directement en ligne de commande
+  # (reproduisant ce que fait l'action composite utilisée par le job
+  # x86_64, dont le code n'a pas pu être entièrement rejoué localement faute
+  # d'accès réseau Flathub dans le bac à sable de développement - **à
+  # surveiller sur ce tout premier run**, comme le job arch-linux ARM64
+  # ci-dessus).
+  # ------------------------------------------------------------------
+  flatpak-arm64:
+    needs: [prepare, build-jar]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: geco-server-jar
+          path: flatpak
+
+      - name: Prépare l'icône du module Flatpak
+        run: cp packaging/icon/icon-128.png flatpak/org.jegeco.Geconomicus.png
+
+      - name: Installe flatpak et flatpak-builder (paquets apt, runner ARM64 natif)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --if-not-exists --user flathub https://flathub.org/repo/flathub.flatpakrepo
+
+      - name: Installe le runtime/SDK freedesktop + l'extension JDK 21 (aarch64, depuis Flathub)
+        run: |
+          flatpak install --user -y flathub \
+            org.freedesktop.Platform//23.08 \
+            org.freedesktop.Sdk//23.08 \
+            org.freedesktop.Sdk.Extension.openjdk21//23.08
+
+      - name: Construit le Flatpak avec flatpak-builder puis build-bundle (aarch64)
+        run: |
+          flatpak-builder --force-clean --user --repo=repo --arch=aarch64 \
+            build-dir flatpak/org.jegeco.Geconomicus.yml
+          flatpak build-bundle --arch=aarch64 repo \
+            "Geconomicus-${{ needs.prepare.outputs.app_version }}-aarch64.flatpak" \
+            org.jegeco.Geconomicus
+
+      - name: Téléverse le paquet Flatpak comme artefact temporaire
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-flatpak-aarch64
           path: "*.flatpak"
           if-no-files-found: error
 
@@ -527,6 +580,17 @@ jobs:
     runs-on: ${{ matrix.runner }}
     container:
       image: ${{ matrix.container_image }}
+      # --privileged : nécessaire au premier run réel de ce job (validé ici
+      # seulement sur x86_64 avant ce commit, voir plus haut) - le job ARM64
+      # (menci/archlinuxarm:base) a échoué avec "restricting filesystem
+      # access failed because the Landlock ruleset could not be applied:
+      # Operation not permitted" / "switching to sandbox user 'alpm' failed"
+      # (pacman sandboxe ses téléchargements via Landlock + un utilisateur
+      # non privilégié depuis pacman 7 - bloqué par le profil seccomp par
+      # défaut de Docker, qui ne connaît pas encore les appels système
+      # Landlock). --privileged lève cette restriction, comme déjà fait pour
+      # le job "flatpak" ci-dessus pour une raison similaire.
+      options: --privileged
     steps:
       - uses: actions/checkout@v4
 
@@ -623,7 +687,7 @@ jobs:
   # "beta" ou "alpha" - publiée directement sinon).
   # ------------------------------------------------------------------
   publish:
-    needs: [prepare, package, build-jar, flatpak, arch-linux]
+    needs: [prepare, package, build-jar, flatpak, flatpak-arm64, arch-linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

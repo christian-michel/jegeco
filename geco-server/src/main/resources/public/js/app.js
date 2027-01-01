@@ -852,7 +852,8 @@ function openOnboardingWizard() {
 					<input type="radio" name="wizGameMode" id="wizGameModeSmartphone" value="smartphone" ${smartphone ? "checked" : ""}>
 					<span data-i18n="settings.game_mode_smartphone_label">${escapeHtml(t("settings.game_mode_smartphone_label"))}</span>
 				</label>
-			</div>`,
+			</div>
+			<p id="wizModeWifiNote" class="${smartphone ? "" : "hidden"}" style="font-size:0.82rem;color:var(--text-dim);margin-top:0.6rem;">${escapeHtml(t("wizard.step_mode_wifi_note"))}</p>`,
 			async () => {
 				const mode = document.querySelector("input[name=wizGameMode]:checked").value;
 				mAppSettings.gameMode = mode;
@@ -866,6 +867,20 @@ function openOnboardingWizard() {
 			});
 		el("dlgOk").textContent = t("wizard.next_button");
 		el("dlgCancel").textContent = t("wizard.later_button");
+		// Remonté par l'utilisateur (01/01/2027) : préciser dès cette étape que
+		// l'ordinateur de l'animateur et les smartphones des joueurs doivent être
+		// sur le MÊME réseau WIFI pour pouvoir jouer ensemble (cause la plus
+		// fréquente de "les joueurs n'arrivent pas à se connecter" - voir déjà
+		// l'écran "Diagnostic réseau", qui porte ce même rappel pour un autre
+		// point d'entrée). Note affichée seulement si "smartphone" est
+		// actuellement sélectionné (inutile en mode classique, qui n'utilise
+		// aucun téléphone) - et basculée dynamiquement au changement de radio.
+		const updateWifiNote = () => {
+			const isSmartphone = document.querySelector("input[name=wizGameMode]:checked").value === "smartphone";
+			el("wizModeWifiNote").classList.toggle("hidden", !isSmartphone);
+		};
+		el("wizGameModeClassic").onchange = updateWifiNote;
+		el("wizGameModeSmartphone").onchange = updateWifiNote;
 	}
 
 	function stepSound() {
@@ -881,15 +896,35 @@ function openOnboardingWizard() {
 				<button type="button" class="btn btn-small" id="wizTestSound">${escapeHtml(t("settings.sound_test_btn"))}</button>
 			</div>`,
 			async () => {
-				mAppSettings = await patchServerSettings({
-					soundMuted: el("wizSoundMuted").checked,
-					soundVolume: parseInt(el("wizSoundVolume").value, 10),
-				});
 				stepMoney();
 			});
 		el("dlgOk").textContent = t("wizard.next_button");
 		el("dlgCancel").textContent = t("wizard.later_button");
-		el("wizSoundMuted").onchange = () => { el("wizSoundVolume").disabled = el("wizSoundMuted").checked; };
+		// Bug remonté par l'utilisateur (01/01/2027) : "le réglage et le test du
+		// son ne fonctionne pas" - playWhistle() (voir plus bas dans ce fichier)
+		// se base sur mAppSettings.soundMuted/soundVolume, jamais sur l'état des
+		// champs de CETTE boîte de dialogue. L'ancien code n'enregistrait ces
+		// deux réglages qu'au moment de "Suivant" (onSubmit) : cliquer sur
+		// "Tester le son" AVANT de passer à l'étape suivante utilisait donc
+		// TOUJOURS l'ancienne valeur enregistrée (ex. : décocher "Muet" puis
+		// tester ne jouait aucun son tant que mAppSettings.soundMuted n'avait
+		// pas été réellement mis à jour) - exactement le même symptôme que
+		// l'utilisateur a remonté. Corrigé en enregistrant CHAQUE changement
+		// immédiatement (comme le fait déjà l'écran Paramètres,
+		// el("settingsSoundMuted").onchange/el("settingsSoundVolume").onchange
+		// plus bas dans ce fichier - même pattern repris ici) plutôt qu'une
+		// seule fois à la toute fin de l'étape.
+		async function saveSound() {
+			mAppSettings = await patchServerSettings({
+				soundMuted: el("wizSoundMuted").checked,
+				soundVolume: parseInt(el("wizSoundVolume").value, 10),
+			});
+		}
+		el("wizSoundMuted").onchange = () => {
+			el("wizSoundVolume").disabled = el("wizSoundMuted").checked;
+			saveSound();
+		};
+		el("wizSoundVolume").onchange = () => saveSound();
 		el("wizTestSound").onclick = () => playWhistle("start");
 	}
 
