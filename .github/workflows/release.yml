@@ -680,7 +680,15 @@ jobs:
           chown -R builder:builder "$GITHUB_WORKSPACE"
           su builder -c "cd '$GITHUB_WORKSPACE/arch-build' && makepkg -f --noconfirm"
           mkdir -p dist-output
-          mv arch-build/*.pkg.tar.zst dist-output/
+          # BUG TROUVÉ ET CORRIGÉ (premier run réel multi-arch, 01/01/2027) : le job
+          # ARM64 (image menci/archlinuxarm:base) échouait sur "mv: cannot stat
+          # 'arch-build/*.pkg.tar.zst'" alors que makepkg avait bien terminé avec
+          # succès ("Finished making...") - la compression par défaut de cette image
+          # communautaire n'est pas forcément .zst (dépend de PKGEXT dans
+          # makepkg.conf, qui peut différer de l'image Arch Linux officielle
+          # utilisée par le job x86_64). Glob élargi à *.pkg.tar.* pour couvrir
+          # .zst/.xz/.gz indifféremment, peu importe l'image.
+          mv arch-build/*.pkg.tar.* dist-output/
 
       - name: Téléverse le paquet Arch comme artefact temporaire
         uses: actions/upload-artifact@v4
