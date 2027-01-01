@@ -4722,3 +4722,158 @@ test` réels après fusion : vert, 108 tests. Script i18n : aucune clé
 manquante. Rapports complets des trois agents et captures d'écran conservés
 hors dépôt (livrables de session, pas versionnés) - voir `CLAUDE.md` pour le
 détail point par point des 10 corrections.
+
+## 31/12/2026-01/01/2027 - Assistant de démarrage (onboarding wizard) et
+## pipeline de release multi-architecture (PR #1 et branche
+## packaging/multi-arch-targets)
+
+**Assistant de démarrage** (`openOnboardingWizard()` dans `app.js`, lancé
+automatiquement à la première connexion - `ONBOARDING_DONE_KEY` dans
+`localStorage` -, relançable à tout moment via `#btnRelaunchOnboarding` sur
+l'écran "Nouvelle partie") : 4 étapes enchaînées dans la même `<dialog>`
+(`openDialog()` rappelé depuis l'`onSubmit` de l'étape précédente, comme
+`openPlayerQuitDialog` - voir l'entrée du 11/10/2026 sur `dlgOpenSeq`) :
+
+1. Mode de jeu (classique/smartphone) - applique directement le réglage
+   global (`AppSettings.gameMode`, ADMIN) ou la préférence personnelle de
+   l'animateur (non-ADMIN).
+2. Son (mute + volume) - même champs que l'écran Paramètres.
+3. Type de monnaie (dette/libre/troc) - reprend EXACTEMENT les mêmes
+   boutons `.money-choice` et le même tableau `mNewGamePlugins` que l'écran
+   "Nouvelle partie" réel, dans un conteneur scopé (`#wizMoneyChoice`,
+   jamais `wireMoneyChoiceClicks()` qui re-sélectionnerait tous les
+   `.money-choice` du document y compris ceux déjà existants en arrière-
+   plan).
+4. Joueurs - nouveaux joueurs OU reprise des joueurs d'une partie
+   existante (remonté par l'utilisateur le 31/12/2026 : "si les joueurs
+   avaient fait une partie en monnaie dette, ils peuvent tout à fait venir
+   tenter de faire à présent une partie en monnaie libre ou en troc [...]
+   l'assistant doit leur proposer de pouvoir choisir une nouvelle partie en
+   reprenant les mêmes joueurs"). Réutilise tel quel le mécanisme "Reprendre
+   d'une partie existante" du 29/08/2026 (`#fPlayerSourceReuse`/
+   `#fReuseGameSelect`/`#fReusePlayersList`, déjà lus par
+   `btnNewGame.onclick`) : cette étape se contente d'appliquer le choix fait
+   ici sur ces mêmes champs réels, jamais de dupliquer la logique de
+   soumission.
+
+**Pipeline de release multi-architecture** (`.github/workflows/
+release.yml`, branche `packaging/multi-arch-targets`) : remonté par
+l'utilisateur (01/01/2027), liste précise de paquets à couvrir - macOS
+Apple Silicon/Intel séparés ; Linux x86_64/ARM64 en Debian/RPM/AppImage/
+Flatpak/Tarball/Arch ; RISC-V 64 ; FreeBSD. Vérification de faisabilité
+réelle AVANT implémentation (pas une relecture de surface) : GitHub n'a
+aucun runner RISC-V ni FreeBSD hébergé, et jpackage ne supporte de toute
+façon pas FreeBSD comme plateforme cible - présenté à l'utilisateur, qui a
+choisi "faire le reste d'abord" (ces deux restent documentés comme non
+couverts, pas abandonnés silencieusement).
+
+Ajouté : job macOS scindé en deux (`macos-14`/Apple Silicon,
+`macos-13`/Intel, plutôt que l'ambigu `macos-latest`) ; job Linux étendu à
+`ubuntu-24.04-arm` (ARM64 natif, gratuit depuis 2025, jamais d'émulation
+QEMU) avec les mêmes formats que x86_64 ; tarball Linux x86_64/ARM64
+(réutilise l'app-image déjà construite pour l'AppImage) ; Flatpak ARM64 ;
+paquet Arch Linux x86_64/ARM64 (nouveau, jpackage ne sachant produire ni
+`.pkg.tar.zst` ni aucun équivalent pacman - PKGBUILD minimal écrit à la
+main qui se contente de copier une app-image, jamais de compilation dans
+le PKGBUILD lui-même).
+
+**Deux vrais problèmes trouvés au premier run réel** (jamais détectables
+sans déclencher le pipeline pour de vrai - le bac à sable de développement
+local n'a pas d'accès réseau sortant depuis un conteneur Docker, ni de
+runner ARM64 natif) :
+- `arch-linux` (ARM64, image communautaire `menci/archlinuxarm:base` -
+  Arch Linux lui-même n'existe QUE pour x86_64, il a fallu utiliser Arch
+  Linux ARM, un projet FRÈRE mais DISTINCT) échouait avec "restricting
+  filesystem access failed because the Landlock ruleset could not be
+  applied" / "switching to sandbox user 'alpm' failed" - le sandboxing des
+  téléchargements de pacman (Landlock + utilisateur non privilégié, pacman
+  7+) est bloqué par le profil seccomp par défaut de Docker. Corrigé par
+  `options: --privileged` sur ce job (même besoin que le job flatpak).
+- `flatpak` (ARM64) échouait dès le `docker pull` de l'image
+  (`bilelmoussaoui/flatpak-github-actions`, utilisée par l'action composite
+  officielle flatpak-builder) : "no matching manifest for linux/arm64/v8" -
+  cette image n'existe qu'en amd64, aucune variante ARM64 publiée.
+  Impossible à corriger en changeant juste l'image (aucune équivalente
+  n'existe) : scindé en job `flatpak` (x86_64, conteneur + action
+  composite, inchangé) et nouveau job `flatpak-arm64` (runner ARM64 natif,
+  SANS conteneur - `flatpak`/`flatpak-builder` installés via apt, runtime/
+  SDK freedesktop + extension JDK 21 récupérés depuis Flathub pour cette
+  architecture, `flatpak-builder`+`build-bundle` appelés directement en
+  ligne de commande, reproduisant ce que fait l'action composite).
+
+**Trois bugs réels remontés par l'utilisateur sur l'assistant et le
+Flatpak, un seul reproduit et corrigé avec certitude** :
+- Assistant, étape 2/4 (son) : "le réglage et le test du son ne
+  fonctionne pas" - `playWhistle()` (bouton "Tester") lit
+  `mAppSettings.soundMuted`/`soundVolume`, jamais l'état des champs de
+  cette étape ; l'ancien code ne sauvegardait ces deux réglages qu'à la
+  toute fin de l'étape (clic "Suivant") - décocher "Muet" puis tester
+  AVANT de passer à l'étape suivante ne jouait donc jamais aucun son.
+  Corrigé en sauvegardant chaque changement immédiatement (`onchange`),
+  comme le fait déjà l'écran Paramètres pour les mêmes champs. Vérifié par
+  un test Playwright dédié observant les appels réseau `PUT /api/settings`
+  avant/après correctif (0 appel avant la fin de l'étape avant correctif,
+  5 appels immédiats après, pour 3 interactions).
+- Paquet Flatpak : "s'installe bien mais impossible de lancer en cliquant
+  sur son icône" - `Terminal=true` dans
+  `org.jegeco.Geconomicus.desktop` (présent depuis la création du paquet,
+  26/12/2026, jamais revalidé par un clic réel dans un lanceur
+  d'applications) demande au bureau d'ouvrir un émulateur de terminal pour
+  lancer la commande, silencieusement sans effet si aucun terminal par
+  défaut n'est configuré - et de toute façon incohérent avec les autres
+  formats (jpackage ne pose jamais ce drapeau) pour un serveur web
+  autonome. Corrigé en `Terminal=false`.
+- Assistant, étape 1/4 : ajout d'une note ("⚠️ En mode smartphone,
+  l'ordinateur de l'animateur et les smartphones des joueurs doivent tous
+  être connectés au même réseau WIFI...") affichée dynamiquement en mode
+  smartphone - cause la plus fréquente de "les joueurs n'arrivent pas à se
+  connecter", déjà documentée ailleurs (écran "Diagnostic réseau") mais
+  jamais mise en avant depuis l'assistant lui-même.
+- Assistant, étape 3/4 ("le choix du type de partie [...] est incomplet et
+  ne permet pas de choisir son type de partie à jouer") et bouton
+  "Terminer et créer la partie" (sans effet visible) : d'abord non
+  reproduits malgré plusieurs scénarios Playwright (serveur neuf, mode
+  smartphone, reprise d'une partie existante, lancés tous via `mvn`/
+  `java -jar` depuis la racine du dépôt) - relancé après une précision de
+  l'utilisateur ("aucun choix ne s'affiche [...]", confirmé sur ordinateur/
+  grand écran/navigateur classique, excluant un problème d'affichage) :
+  **un seul et même bug réel trouvé, racine du packaging multi-architecture
+  de ce même jour** (voir plus haut). `GecoServer.main()` chargeait les
+  manifestes des 3 systèmes fournis par défaut (dette/libre/troc) depuis
+  `"./plugins"` (chemin RELATIF au dossier de travail du processus) : valide
+  uniquement quand `run.sh` force ce dossier de travail à la racine du dépôt
+  (ce qui explique pourquoi jamais reproduit en environnement de
+  développement) - jamais pour un paquet jpackage/Flatpak/Arch lancé depuis
+  une icône graphique (dossier de travail imprévisible), ET de toute façon
+  AUCUN format empaqueté ne copie jamais le dossier `plugins/` du dépôt dans
+  son contenu installé (vérifié dans `.github/workflows/release.yml` : seul
+  `geco-server.jar` est copié dans `dist-input`) - les 3 systèmes étaient
+  donc introuvables dans TOUS les formats empaquetés, sans exception,
+  depuis l'origine de cette fonctionnalité (jamais une régression de ce
+  chantier de packaging lui-même). Conséquence en cascade : `mNewGamePlugins`
+  vide → aucune carte affichée à l'étape 3/4 (malgré le garde-fou
+  `if (mNewGamePlugins.length === 0) await renderMoneyTypeChoices();`, qui
+  réinterroge bien le serveur mais reçoit une liste toujours vide) →
+  `moneyChosen` reste `undefined` → l'étape 4/4 lève
+  `TypeError: Cannot read properties of undefined (reading 'id')` sur
+  `moneyChosen.id`, exception non rattrapée car levée APRÈS que `onSubmit`
+  de l'étape 3/4 ait déjà resolved sans attendre `stepPlayers()` (JS
+  "fire-and-forget" - jamais catché par le `try/catch` d'`openDialog()`,
+  qui n'attend que la PREMIÈRE étape) → la boîte de dialogue ne se ferme
+  jamais, symptôme "Terminer ne fait rien". Corrigé dans `GecoServer.java`
+  (`resolvePluginsDirectory()`/`seedBuiltinPluginsIfMissing()`) : utilise
+  `"./plugins"` tel quel s'il existe (dépôt source, inchangé), sinon bascule
+  vers `~/.geconomicus-plugins` (stable, indépendant du dossier de travail)
+  et y recopie une seule fois les 3 manifestes par défaut depuis des
+  ressources désormais embarquées dans le jar
+  (`geco-server/src/main/resources/builtin-plugins/`, simple copie de
+  `plugins/` - fiable dans tous les formats, exactement comme `public/`
+  l'est déjà pour le front). Vérifié en lançant RÉELLEMENT le jar packagé
+  depuis un dossier de travail hors du dépôt (simulation d'un lancement par
+  icône) : AVANT correctif, `GET /api/plugins` répondait `[]` ; APRÈS,
+  "Plugins charges : 3" au démarrage, les 3 manifestes recopiés dans
+  `~/.geconomicus-plugins/{dette,libre,troc}/`, et un parcours Playwright
+  complet de l'assistant (3 choix affichés à l'étape 3/4, "Terminer" ferme
+  la boîte et crée la partie) - confirmé aussi que ce correctif ne modifie
+  rien en environnement de développement (dossier `./plugins` du dépôt
+  toujours prioritaire, 108 tests toujours verts).

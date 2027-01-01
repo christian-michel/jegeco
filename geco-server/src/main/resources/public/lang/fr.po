@@ -1482,6 +1482,9 @@ msgstr "Assistant de démarrage (1/4) — Mode de jeu"
 msgid "wizard.step_mode_intro"
 msgstr "Comment allez-vous jouer ? Avec les cartes et jetons physiques habituels, ou avec le smartphone de chaque joueur."
 
+msgid "wizard.step_mode_wifi_note"
+msgstr "⚠️ En mode smartphone, l'ordinateur de l'animateur et les smartphones des joueurs doivent tous être connectés au même réseau WIFI pour pouvoir jouer ensemble."
+
 msgid "wizard.step_sound_title"
 msgstr "Assistant de démarrage (2/4) — Son"
 

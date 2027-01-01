@@ -1480,6 +1480,9 @@ msgstr "Startup wizard (1/4) — Game mode"
 msgid "wizard.step_mode_intro"
 msgstr "How will you play? With the usual physical cards and coins, or with each player's own smartphone."
 
+msgid "wizard.step_mode_wifi_note"
+msgstr "⚠️ In smartphone mode, the animator's computer and all players' smartphones must be connected to the same WIFI network to play together."
+
 msgid "wizard.step_sound_title"
 msgstr "Startup wizard (2/4) — Sound"
 

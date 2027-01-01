@@ -309,12 +309,28 @@ public class GecoServer
 		});
 
 		// Chargement des plugins "système d'échange" (voir docs/11-plugin-api-contrat.md).
-		// Volontairement lu depuis "./plugins" (le dossier de travail au lancement de
-		// run.sh est la racine du projet, voir run.sh) plutôt que depuis une route réseau -
-		// décision prise avec l'utilisateur après l'audit sécurité, tant qu'il n'y a aucune
-		// authentification dans l'application. Un manifeste invalide n'empêche jamais le
-		// démarrage : il est simplement ignoré, avec le motif affiché ci-dessous.
-		server.mPluginRegistry.loadAll(Path.of("plugins")); //$NON-NLS-1$
+		// BUG TROUVÉ ET CORRIGÉ (remonté par l'utilisateur, 01/01/2027 : "le choix du
+		// type de partie [...] est incomplet" à l'assistant de démarrage - en réalité
+		// AUCUN choix ne s'affichait, et "Terminer et créer la partie" ne faisait rien
+		// - les deux symptômes d'une seule et même cause, voir l'analyse complète dans
+		// docs/03-architecture-technique.md) : "./plugins" n'est un chemin valable que
+		// depuis un dépôt source lancé via run.sh (qui force le dossier de travail à la
+		// racine du projet, voir run.sh) - jamais pour un paquet jpackage/Flatpak/Arch
+		// installé et lancé depuis une icône graphique, où le dossier de travail du
+		// processus est imprévisible (souvent le dossier personnel de l'utilisateur) ET
+		// où, de toute façon, AUCUN paquet ne copie jamais le dossier "plugins/" du
+        // dépôt dans son contenu installé (vérifié : seul geco-server.jar y est copié,
+		// voir .github/workflows/release.yml) - les trois systèmes fournis par défaut
+		// (dette/libre/troc) étaient donc introuvables dans TOUS les formats empaquetés,
+		// sans exception, dès l'origine de cette fonctionnalité. Corrigé par
+		// resolvePluginsDirectory() ci-dessous : utilise "./plugins" tel quel si ce
+		// dossier existe (dépôt source, comportement inchangé), sinon bascule vers un
+		// dossier stable dans le profil utilisateur (indépendant du dossier de travail,
+		// donc fiable depuis n'importe quel lanceur graphique) et y recopie les trois
+		// manifestes par défaut depuis les ressources embarquées dans le jar (voir
+		// seedBuiltinPluginsIfMissing()) s'ils n'y sont pas déjà - jamais depuis une
+		// route réseau, même décision de sécurité que l'original.
+		server.mPluginRegistry.loadAll(resolvePluginsDirectory());
 		System.out.println("Plugins charges : " + server.mPluginRegistry.getAll().size()); //$NON-NLS-1$
 		for (final var manifest : server.mPluginRegistry.getAll())
 			System.out.println("  - " + manifest.getId() + " (" + manifest.getSourceDirectory() + ")"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
@@ -372,6 +388,71 @@ public class GecoServer
 		});
 		browserThread.setDaemon(true);
 		browserThread.start();
+	}
+
+	// Trois plugins fournis par défaut (voir PluginRegistry.BUILTIN_IDS/ENGINE_READY_IDS)
+	// - identique à la liste des sous-dossiers copiés dans
+	// geco-server/src/main/resources/builtin-plugins/ (voir seedBuiltinPluginsIfMissing).
+	private static final java.util.List<String> BUILTIN_PLUGIN_IDS = java.util.List.of("dette", "libre", "troc"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+
+	/**
+	 * Détermine où lire les manifestes de plugins (voir le commentaire détaillé
+	 * sur l'appel à {@code loadAll} ci-dessus pour le bug que ceci corrige,
+	 * 01/01/2027). "./plugins" reste utilisé tel quel s'il existe (dépôt source
+	 * via run.sh, comportement historique inchangé) ; sinon un dossier stable du
+	 * profil utilisateur est utilisé à la place, et semé au besoin avec les
+	 * manifestes par défaut.
+	 */
+	private static Path resolvePluginsDirectory()
+	{
+		final Path devDir = Path.of("plugins"); //$NON-NLS-1$
+		if (java.nio.file.Files.isDirectory(devDir))
+			return devDir;
+		final Path userDataDir = Path.of(System.getProperty("user.home"), ".geconomicus-plugins"); //$NON-NLS-1$ //$NON-NLS-2$
+		seedBuiltinPluginsIfMissing(userDataDir);
+		return userDataDir;
+	}
+
+	/**
+	 * Recopie, une seule fois (si le sous-dossier cible n'existe pas déjà), les
+	 * manifestes des trois plugins par défaut depuis les ressources embarquées
+	 * dans le jar (voir geco-server/src/main/resources/builtin-plugins/, simple
+	 * copie de l'ancien dossier "plugins/" du dépôt, garantie présente dans
+	 * TOUS les formats empaquetés puisque "src/main/resources" est inclus dans
+	 * le jar par Maven sans configuration supplémentaire - déjà le mécanisme
+	 * utilisé par "public/", voir le bloc config.staticFiles plus haut). Ne
+	 * touche jamais à un dossier déjà présent : un animateur qui modifierait
+	 * ses manifestes (ou ajouterait un plugin communautaire à côté) ne se les
+	 * verrait jamais écrasés à un redémarrage suivant.
+	 */
+	private static void seedBuiltinPluginsIfMissing(final Path pTargetDir)
+	{
+		for (final String id : BUILTIN_PLUGIN_IDS)
+		{
+			final Path dest = pTargetDir.resolve(id);
+			if (java.nio.file.Files.isDirectory(dest))
+				continue;
+			for (final String relativeFile : new String[] { "manifest.json", "docs/regles.fr.html", "docs/regles.en.html" }) //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
+			{
+				final String resourcePath = "/builtin-plugins/" + id + "/" + relativeFile; //$NON-NLS-1$ //$NON-NLS-2$
+				try (java.io.InputStream in = GecoServer.class.getResourceAsStream(resourcePath))
+				{
+					if (in == null)
+					{
+						System.out.println("Ressource de plugin par défaut introuvable : " + resourcePath); //$NON-NLS-1$
+						continue;
+					}
+					final Path destFile = dest.resolve(relativeFile);
+					java.nio.file.Files.createDirectories(destFile.getParent());
+					java.nio.file.Files.copy(in, destFile);
+				}
+				catch (final java.io.IOException e)
+				{
+					System.out.println("Impossible de semer le plugin par défaut \"" + id + "\" (" //$NON-NLS-1$ //$NON-NLS-2$
+							+ relativeFile + ") : " + e.getMessage()); //$NON-NLS-1$
+				}
+			}
+		}
 	}
 
 	/**
