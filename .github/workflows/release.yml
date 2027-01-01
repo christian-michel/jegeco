@@ -55,10 +55,18 @@ jobs:
   #   - Windows x86_64          -> .exe (WiX Toolset déjà présent sur windows-latest)
   #   - macOS Apple Silicon/Intel -> .dmg (un job par architecture - jpackage
   #     ne sait embarquer qu'un JDK de l'architecture de la machine qui le
-  #     lance, AUCUNE compilation croisée possible - runners macOS-14 (arm64,
-  #     "Apple Silicon") et macOS-13 (x86_64, dernier runner Intel encore
-  #     proposé par GitHub) plutôt que "macos-latest", qui migre avec le temps
-  #     et désignerait tantôt l'un tantôt l'autre de façon implicite)
+  #     lance, AUCUNE compilation croisée possible - runners "macos-15"
+  #     (arm64, "Apple Silicon") et "macos-15-intel" (x86_64) plutôt que
+  #     "macos-latest", qui migre avec le temps et désignerait tantôt l'un
+  #     tantôt l'autre de façon implicite. Labels explicitement versionnés
+  #     (macos-15/macos-15-intel) plutôt que macos-14/macos-13 : GitHub
+  #     retire régulièrement les anciennes images macOS de son catalogue de
+  #     runners hébergés - vérifié le 01/01/2027 après un premier run réel
+  #     où macos-14 échouait systématiquement en moins d'une seconde, sans
+  #     le moindre log (signature d'un label de runner retiré), contre
+  #     https://github.com/actions/runner-images#available-images pour la
+  #     liste à jour des labels valides - à revérifier si ce pipeline
+  #     recommence à échouer de la même façon dans le futur)
   #   - Linux x86_64/ARM64      -> .deb + .rpm + .AppImage + tarball (idem :
   #     ubuntu-latest est un runner x86_64, ubuntu-24.04-arm un runner ARM64
   #     NATIF proposé gratuitement par GitHub depuis 2025 - jamais
@@ -87,11 +95,11 @@ jobs:
             jpackage_type: exe
             platform: windows
             arch: x86_64
-          - os: macos-14
+          - os: macos-15
             jpackage_type: dmg
             platform: macos
             arch: apple-silicon
-          - os: macos-13
+          - os: macos-15-intel
             jpackage_type: dmg
             platform: macos
             arch: intel
