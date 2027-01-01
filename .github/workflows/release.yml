@@ -704,6 +704,20 @@ jobs:
   # ------------------------------------------------------------------
   publish:
     needs: [prepare, package, build-jar, flatpak, flatpak-arm64, arch-linux]
+    # BUG TROUVÉ ET CORRIGÉ (remonté par l'utilisateur après un run réel de
+    # workflow_dispatch déclenché pour valider ce pipeline avant fusion,
+    # 01/01/2027) : ce job n'avait jusqu'ici AUCUNE condition le limitant à un
+    # vrai tag de version poussé (v1.0.x) - un simple déclenchement manuel
+    # (workflow_dispatch, utilisé pour tester le pipeline sur une branche) a
+    # donc publié une VRAIE Release GitHub publique ("Geconomicus
+    # packaging/multi-arch-targets", tag = nom de la branche), avec les 16
+    # paquets attachés, visible par n'importe qui. Corrigé en limitant ce job
+    # au seul déclenchement par un tag "v*" réellement poussé (voir le
+    # déclencheur du workflow plus haut, "on: push: tags: v*") - un
+    # workflow_dispatch sur une branche continue de valider tous les autres
+    # jobs (package/flatpak/arch-linux...) sans jamais créer ni publier de
+    # Release.
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
