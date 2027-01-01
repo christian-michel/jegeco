@@ -48,6 +48,16 @@ Pas envie de compiler ? Des paquets prêts à l'emploi sont publiés **automatiq
 👉 **[Dernière version](https://github.com/christian-michel/jegeco/releases/latest)**
 — les versions candidates (ex. `v1.0.0-rc1`) sont marquées comme pré-version.
 
+> **`.AppImage` téléchargé et le double-clic ne lance rien ?** C'est normal et
+> propre à TOUS les fichiers `.AppImage` (pas spécifique à ce projet) :
+> les navigateurs et GitHub ne conservent jamais le "bit exécutable" d'un
+> fichier téléchargé, par sécurité. Avant le tout premier lancement, une
+> seule fois : clic droit sur le fichier → Propriétés → onglet Permissions →
+> cocher "Autoriser l'exécution du fichier comme un programme" (ou, en
+> terminal : `chmod +x Geconomicus-*.AppImage`).
+
+
+
 ## Fonctionnalités
 
 - **Trois systèmes d'échange jouables** : monnaie dette, monnaie libre (avec un

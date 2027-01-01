@@ -1477,7 +1477,7 @@ msgid "wizard.later_button"
 msgstr "Plus tard"
 
 msgid "wizard.step_mode_title"
-msgstr "Assistant de démarrage (1/4) — Mode de jeu"
+msgstr "Assistant de démarrage (1/5) — Mode de jeu"
 
 msgid "wizard.step_mode_intro"
 msgstr "Comment allez-vous jouer ? Avec les cartes et jetons physiques habituels, ou avec le smartphone de chaque joueur."
@@ -1486,19 +1486,25 @@ msgid "wizard.step_mode_wifi_note"
 msgstr "⚠️ En mode smartphone, l'ordinateur de l'animateur et les smartphones des joueurs doivent tous être connectés au même réseau WIFI pour pouvoir jouer ensemble."
 
 msgid "wizard.step_sound_title"
-msgstr "Assistant de démarrage (2/4) — Son"
+msgstr "Assistant de démarrage (2/5) — Son"
 
 msgid "wizard.step_sound_intro"
 msgstr "Réglez le coup de sifflet qui annonce le début et la fin de chaque tour."
 
 msgid "wizard.step_money_title"
-msgstr "Assistant de démarrage (3/4) — Type de partie"
+msgstr "Assistant de démarrage (3/5) — Type de partie"
 
 msgid "wizard.step_money_intro"
 msgstr "Par quel système monétaire souhaitez-vous commencer ? Vous pourrez créer d'autres parties avec les autres systèmes ensuite."
 
+msgid "wizard.step_options_title"
+msgstr "Assistant de démarrage (4/5) — Options de la partie"
+
+msgid "wizard.step_options_intro"
+msgstr "Quelques réglages pour cette partie, adaptés au système monétaire choisi - modifiables à tout moment depuis l'écran « Nouvelle partie »."
+
 msgid "wizard.step_players_title"
-msgstr "Assistant de démarrage (4/4) — Joueurs"
+msgstr "Assistant de démarrage (5/5) — Joueurs"
 
 msgid "wizard.step_players_intro"
 msgstr "De nouveaux joueurs, ou les mêmes joueurs qu'une partie précédente (pour comparer plusieurs systèmes monétaires avec le même groupe) ?"

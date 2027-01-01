@@ -936,7 +936,7 @@ function openOnboardingWizard() {
 			<div id="wizMoneyChoice" class="money-type-choice"></div>`,
 			async () => {
 				moneyChosen = chosen;
-				stepPlayers();
+				stepOptions();
 			});
 		el("dlgOk").textContent = t("wizard.next_button");
 		el("dlgCancel").textContent = t("wizard.later_button");
@@ -971,7 +971,116 @@ function openOnboardingWizard() {
 		});
 	}
 
-	// Étape 4/4 - Remonté par l'utilisateur (31/12/2026) : "il peut s'agir soit
+	// Étape 4/5 - Remonté par l'utilisateur (01/01/2027) : "l'assistant d'accueil
+	// doit poser plus de questions [...] ajouter le remplissage des champs liés
+	// aux options de la partie en monnaie dette, monnaie libre ou troc selon le
+	// type de partie que l'animateur a choisi de faire jouer." Reprend les mêmes
+	// champs que l'écran "Nouvelle partie" (voir index.html, #fDesc et
+	// suivants), avec des id propres à l'assistant (évite les id dupliqués dans
+	// le document) - copiés dans les VRAIS champs au passage à l'étape suivante,
+	// jamais de logique de création dupliquée (même principe que stepPlayers()
+	// ci-dessous). Visibilité des champs propres à un système monétaire
+	// volontairement simplifiée par rapport à selectMoneyChoice() (pas de
+	// déplacement animé entre "Réglages avancés" et le premier niveau) : seule
+	// la PRÉSENCE du champ compte ici, son positionnement exact sur l'écran
+	// "Nouvelle partie" est recalculé de toute façon par le clic réel sur le
+	// bouton de choix de monnaie (voir stepPlayers()).
+	function stepOptions() {
+		const pluginId = moneyChosen.id;
+		const smartphoneMode = mAppSettings.gameMode === "smartphone";
+		const isDebt = pluginId === "dette";
+		const isLibre = pluginId === "libre";
+		const isTroc = pluginId === "troc";
+		const libreSmartphone = isLibreSmartphoneNewGame(pluginId);
+
+		openDialog(t("wizard.step_options_title"), `
+			<p class="galilee-explainer">${escapeHtml(t("wizard.step_options_intro"))}</p>
+			<label class="field-label">${escapeHtml(t("newgame.desc_label"))}</label>
+			<input id="wizDesc" type="text" class="field-input" value="${escapeHtml(el("fDesc").value)}" placeholder="${escapeHtml(t("newgame.desc_placeholder"))}">
+
+			<label class="field-label">${escapeHtml(t("newgame.location_label"))}</label>
+			<input id="wizLoc" type="text" class="field-input" value="${escapeHtml(el("fLoc").value)}" placeholder="${escapeHtml(t("newgame.location_placeholder"))}">
+
+			<div class="field-row">
+				<div>
+					<label class="field-label">${escapeHtml(t("newgame.animator_label"))}</label>
+					<input id="wizAnimatorName" type="text" class="field-input"
+						value="${escapeHtml(el("fAnimatorName").value || (mCurrentAnimator ? (mCurrentAnimator.displayName || mCurrentAnimator.login) : ""))}">
+				</div>
+				<div>
+					<label class="field-label">${escapeHtml(t("newgame.turn_duration_label"))}</label>
+					<select id="wizTurnDuration" class="field-input">
+						<option value="3" ${state.newGame.turnDuration === 3 ? "selected" : ""}>3 minutes</option>
+						<option value="5" ${state.newGame.turnDuration === 5 ? "selected" : ""}>5 minutes</option>
+						<option value="10" ${state.newGame.turnDuration === 10 ? "selected" : ""}>10 minutes</option>
+					</select>
+				</div>
+			</div>
+
+			<label class="field-label">${escapeHtml(t("newgame.turns_label"))}</label>
+			<select id="wizTurns" class="field-input">
+				<option value="8" ${state.newGame.turns === 8 ? "selected" : ""}>8 tours (~64 ans)</option>
+				<option value="10" ${state.newGame.turns === 10 ? "selected" : ""}>10 tours (~80 ans)</option>
+				<option value="12" ${state.newGame.turns === 12 ? "selected" : ""}>12 tours (~96 ans)</option>
+			</select>
+
+			<div class="field-row ${isDebt ? "" : "hidden"}">
+				<div>
+					<label class="field-label" title="${escapeHtml(t("newgame.factor_title"))}">${escapeHtml(t("newgame.factor_label"))}</label>
+					<input id="wizMoneyCardsFactor" type="number" class="field-input" value="1" min="1">
+				</div>
+			</div>
+
+			<div class="field-row ${isTroc ? "hidden" : ""}">
+				<div>
+					<label class="field-label" title="${escapeHtml(t("newgame.weak_coin_title"))}">${escapeHtml(t("newgame.weak_coin_label"))}</label>
+					<input id="wizWeakCoinValue" type="number" class="field-input" value="1" min="0.1" step="0.1">
+				</div>
+				<div class="${libreSmartphone ? "" : "hidden"}">
+					<label class="field-label" title="${escapeHtml(t("newgame.weak_card_value_du_title"))}">${escapeHtml(t("newgame.weak_card_value_du_label"))}</label>
+					<input id="wizWeakCardValueInDU" type="number" class="field-input" value="0.4" min="0.1" step="0.1">
+				</div>
+			</div>
+
+			<div class="${isLibre ? "" : "hidden"}">
+				<label class="checkbox-label" title="${escapeHtml(t("newgame.token_penalty_title"))}">
+					<input id="wizTokenPenalty" type="checkbox">
+					<span>${escapeHtml(t("newgame.token_penalty_label"))}</span>
+				</label>
+				<label class="checkbox-label ${libreSmartphone ? "hidden" : ""}" title="${escapeHtml(t("newgame.strict_trm_title"))}">
+					<input id="wizStrictTrm" type="checkbox">
+					<span>${escapeHtml(t("newgame.strict_trm_label"))}</span>
+				</label>
+			</div>`,
+			async () => {
+				// Recopie vers les VRAIS champs (voir le commentaire de la fonction) -
+				// jamais de logique de création dupliquée, celle-ci reste dans
+				// createGameFromForm(), qui lit exclusivement ces champs réels.
+				el("fDesc").value = el("wizDesc").value;
+				el("fLoc").value = el("wizLoc").value;
+				el("fAnimatorName").value = el("wizAnimatorName").value;
+				el("fTurnDuration").value = el("wizTurnDuration").value;
+				el("fTurnDuration").dispatchEvent(new Event("change"));
+				el("fTurns").value = el("wizTurns").value;
+				el("fTurns").dispatchEvent(new Event("change"));
+				if (isDebt)
+					el("fMoneyCardsFactor").value = el("wizMoneyCardsFactor").value;
+				if (!isTroc)
+					el("fWeakCoinValue").value = el("wizWeakCoinValue").value;
+				if (libreSmartphone)
+					el("fWeakCardValueInDU").value = el("wizWeakCardValueInDU").value;
+				if (isLibre) {
+					el("fTokenPenalty").checked = el("wizTokenPenalty").checked;
+					if (!libreSmartphone)
+						el("fStrictTrm").checked = el("wizStrictTrm").checked;
+				}
+				stepPlayers();
+			});
+		el("dlgOk").textContent = t("wizard.next_button");
+		el("dlgCancel").textContent = t("wizard.later_button");
+	}
+
+	// Étape 5/5 - Remonté par l'utilisateur (31/12/2026) : "il peut s'agir soit
 	// d'une nouvelle partie avec de nouveaux joueurs, soit d'une nouvelle partie
 	// avec des joueurs ayant déjà joué une autre partie dans un autre système
 	// monétaire [...] l'assistant doit leur proposer de pouvoir choisir une
@@ -979,11 +1088,15 @@ function openOnboardingWizard() {
 	// d'une autre partie passée." Réutilise le mécanisme "Reprendre d'une partie
 	// existante" déjà existant sur l'écran "Nouvelle partie" (voir
 	// #fPlayerSourceReuse/#fReuseGameSelect/#fReusePlayersList plus bas dans ce
-	// fichier, et btnNewGame.onclick qui les lit à la création) : cette étape se
-	// contente d'appliquer le choix fait ici sur ces mêmes champs réels (cachés
-	// derrière cette boîte de dialogue, déjà rendus au moins une fois par
-	// renderGamesList() au chargement de la page), jamais de dupliquer la
-	// logique de création elle-même.
+	// fichier, et createGameFromForm() qui les lit à la création) : cette étape
+	// se contente d'appliquer le choix fait ici sur ces mêmes champs réels
+	// (cachés derrière cette boîte de dialogue, déjà rendus au moins une fois
+	// par renderGamesList() au chargement de la page), jamais de dupliquer la
+	// logique de création elle-même. Complété le 01/01/2027 ("une fois le
+	// paramétrage de l'assistant d'accueil terminé, la pop-up se ferme et
+	// l'animateur est redirigé sur l'écran 'Partie en cours'") : crée désormais
+	// réellement la partie (voir createGameFromForm()) plutôt que de se
+	// contenter de préremplir le formulaire pour un clic manuel ultérieur.
 	async function stepPlayers() {
 		const games = await Api.listGames();
 		let reuseGameId = games.length > 0 ? games[games.length - 1].id : null; // la plus récente
@@ -1040,7 +1153,17 @@ function openOnboardingWizard() {
 				}
 
 				localStorage.setItem(ONBOARDING_DONE_KEY, "1");
-				state.onboardingGuideAddPlayer = true;
+				// Remonté par l'utilisateur (01/01/2027) : "une fois le paramétrage
+				// de l'assistant d'accueil terminé, la pop-up se ferme et
+				// l'animateur est redirigé sur l'écran 'Partie en cours' [...] si
+				// l'animateur a sélectionné l'option partie avec le smartphone et
+				// qu'il s'agit d'une nouvelle partie, il faut que la section
+				// Joueurs affiche le QRcode" - voir createGameFromForm(), qui lit ce
+				// drapeau une fois la partie réellement créée. Jamais posé pour une
+				// reprise de joueurs existants (déjà ajoutés par createGameFromForm,
+				// rien à inviter/guider de plus).
+				const smartphoneMode = mAppSettings.gameMode === "smartphone";
+				state.onboardingGuideAddPlayer = reuse ? false : (smartphoneMode ? "qr" : "manual");
 				// Voir le commentaire équivalent dans stepMoney ci-dessus : même
 				// bug de course déjà corrigé là-bas (renderMoneyTypeChoices()
 				// fire-and-forget depuis renderGamesList()) - même parade ici.
@@ -1048,11 +1171,11 @@ function openOnboardingWizard() {
 				await renderMoneyTypeChoices();
 				const realBtn = document.querySelector(`#moneyTypeChoice .money-choice[data-plugin-id="${moneyChosen.id}"]`);
 				if (realBtn) realBtn.click();
-				setTimeout(() => {
-					el("fDesc").focus();
-					el("fDesc").closest(".panel-card").classList.add("guide-highlight");
-					setTimeout(() => el("fDesc").closest(".panel-card").classList.remove("guide-highlight"), 2500);
-				}, 150);
+				// Crée réellement la partie (voir createGameFromForm(), qui
+				// redirige aussi vers l'écran "Partie en cours" et ouvre le
+				// panneau QR/guide d'ajout de joueur) - jamais de clic manuel sur
+				// "Créer la partie" à attendre de l'animateur.
+				await createGameFromForm();
 			});
 		el("dlgOk").textContent = t("wizard.finish_button");
 		el("dlgCancel").textContent = t("wizard.later_button");
@@ -6951,6 +7074,100 @@ function openDialog(title, bodyHtml, onSubmit, onCancel) {
 	el("dlgCancel").onclick = () => { dlg.close(); if (onCancel) onCancel(); };
 }
 
+// Remonté par l'utilisateur (01/01/2027 : "une fois le paramétrage de
+// l'assistant d'accueil terminé, la pop-up se ferme et l'animateur est
+// redirigé sur l'écran 'Partie en cours'") - extrait de l'ancien
+// btnNewGame.onclick (portée globale, PAS à l'intérieur de bindActions() :
+// openOnboardingWizard(), qui a aussi besoin de cette fonction, est une
+// fonction de portée globale distincte - même piège déjà rencontré et
+// corrigé le 20/10/2026 avec getPlayerStatusBadge, voir CLAUDE.md) -
+// l'assistant doit désormais créer la partie lui-même plutôt que de se
+// contenter de préremplir le formulaire et laisser l'animateur cliquer
+// "Créer la partie" à la main. Fonction partagée pour ne jamais dupliquer
+// cette logique entre le clic manuel (voir btnNewGame.onclick dans
+// bindActions()) et l'assistant (voir stepPlayers() dans
+// openOnboardingWizard()) - aucun changement de comportement pour le clic
+// manuel.
+async function createGameFromForm() {
+	// Garde-fou (le bouton est déjà désactivé dans ce cas, voir
+	// selectMoneyChoice() - ceci protège contre un appel direct malgré tout,
+	// ex. depuis les outils de développement) : impossible de créer une
+	// partie dans un système que le moteur ne sait pas encore faire
+	// fonctionner (voir plugin.engineReady).
+	if (state.newGame.moneySystem === undefined) {
+		alert(window.GecoI18n.t("newgame.not_playable_yet_title"));
+		return undefined;
+	}
+	const game = await Api.createGame({
+		moneySystem: state.newGame.moneySystem,
+		nbTurnsPlanned: state.newGame.turns,
+		animatorPseudo: el("fAnimatorName").value,
+		animatorEmail: "",
+		description: el("fDesc").value,
+		curDate: new Date().toISOString().slice(0, 10),
+		location: el("fLoc").value,
+		moneyCardsFactor: parseInt(el("fMoneyCardsFactor").value || "1", 10),
+		weakCoinValue: parseFloat(el("fWeakCoinValue").value || "1"),
+		// Monnaie libre + smartphone uniquement (voir Game.weakCardValueInDU,
+		// isLibreSmartphoneNewGame ci-dessus) - 0 ailleurs, sans effet
+		// (GameService.createGame ne l'applique que si > 0, gardant alors la
+		// valeur par défaut du moteur).
+		weakCardValueInDU: isLibreSmartphoneNewGame(state.newGame.pluginId)
+			? parseFloat(el("fWeakCardValueInDU").value || "0.4") : 0,
+		tokenPenalty: el("fTokenPenalty").checked,
+		turnDurationSeconds: state.newGame.turnDuration * 60,
+		// Troc uniquement (voir plugins/troc/manifest.json) : 0 signifie "garder
+		// la valeur par défaut du moteur" (voir GameService.createGame).
+		startingGoods: 0,
+		// Monnaie libre uniquement (voir Game.strictTrm côté moteur) - false pour
+		// les deux autres systèmes, où le réglage n'a aucun effet de toute façon.
+		strictTrm: state.newGame.pluginId === "libre" && el("fStrictTrm").checked,
+	});
+	// Remonté par un utilisateur : le PIN tout juste généré (si la protection
+	// est active) doit être mémorisé IMMÉDIATEMENT, avant tout autre appel API
+	// concernant cette partie (voir renderGameDetail juste après, qui
+	// échouerait sinon en 403 sans que l'animateur ait eu la moindre chance de
+	// connaître ce PIN - c'est exactement le bug remonté et corrigé ici).
+	if (game.pin) {
+		storeGamePin(game.id, game.pin);
+		alert(window.GecoI18n.t("game.pin_created_alert", { pin: game.pin }));
+	}
+	// Reprise des joueurs d'une partie existante (option A) : les ajoute un par
+	// un après la création, en réutilisant simplement la route d'ajout de
+	// joueur déjà existante - pas de mécanisme spécial nécessaire.
+	if (el("fPlayerSourceReuse").checked) {
+		const names = [...document.querySelectorAll(".fReusePlayerCheck:checked")].map((cb) => cb.value);
+		for (const name of names) {
+			await Api.addPlayer(game.id, name);
+		}
+	}
+	await renderGameDetail(game.id);
+	// Remonté par l'utilisateur (31/12/2026, complété le 01/01/2027) : "je
+	// souhaite que le joueur [l'animateur] arrive sur l'écran de la partie
+	// toujours via l'assistant et qu'il soit guidé pour ajouter des
+	// joueurs" - voir openOnboardingWizard(), seul endroit qui pose ce
+	// drapeau. Complété le 01/01/2027 ("si l'animateur a sélectionné
+	// l'option partie avec le smartphone et qu'il s'agit d'une nouvelle
+	// partie, il faut que la section Joueurs affiche le QRcode") : la
+	// valeur du drapeau distingue désormais le mode smartphone (ouvre le
+	// panneau QR, ce que font réellement les joueurs pour s'inscrire) du
+	// mode classique (met juste en évidence le bouton "Ajouter un
+	// joueur", saisi à la main par l'animateur) - jamais affiché pour une
+	// reprise de joueurs existants (ils sont déjà ajoutés ci-dessus).
+	if (state.onboardingGuideAddPlayer) {
+		const guideMode = state.onboardingGuideAddPlayer;
+		state.onboardingGuideAddPlayer = false;
+		if (guideMode === "qr") {
+			const playersTabBtn = document.querySelector('#navGame [data-tab="players"]');
+			if (playersTabBtn) playersTabBtn.click();
+			renderInviteQr(game.id);
+		} else if (guideMode === "manual") {
+			guideAnimatorToAddPlayer();
+		}
+	}
+	return game;
+}
+
 // ---------- Actions ----------
 function bindActions() {
 	// Navigation sidebar : les boutons portant data-view basculent d'écran
@@ -7122,69 +7339,7 @@ function bindActions() {
 	// seulement au tout premier lancement.
 	el("btnRelaunchOnboarding").onclick = () => openOnboardingWizard();
 
-	el("btnNewGame").onclick = async () => {
-		// Garde-fou (le bouton est déjà désactivé dans ce cas, voir
-		// selectMoneyChoice() - ceci protège contre un appel direct malgré tout,
-		// ex. depuis les outils de développement) : impossible de créer une
-		// partie dans un système que le moteur ne sait pas encore faire
-		// fonctionner (voir plugin.engineReady).
-		if (state.newGame.moneySystem === undefined) {
-			alert(window.GecoI18n.t("newgame.not_playable_yet_title"));
-			return;
-		}
-		const game = await Api.createGame({
-			moneySystem: state.newGame.moneySystem,
-			nbTurnsPlanned: state.newGame.turns,
-			animatorPseudo: el("fAnimatorName").value,
-			animatorEmail: "",
-			description: el("fDesc").value,
-			curDate: new Date().toISOString().slice(0, 10),
-			location: el("fLoc").value,
-			moneyCardsFactor: parseInt(el("fMoneyCardsFactor").value || "1", 10),
-			weakCoinValue: parseFloat(el("fWeakCoinValue").value || "1"),
-			// Monnaie libre + smartphone uniquement (voir Game.weakCardValueInDU,
-			// isLibreSmartphoneNewGame ci-dessus) - 0 ailleurs, sans effet
-			// (GameService.createGame ne l'applique que si > 0, gardant alors la
-			// valeur par défaut du moteur).
-			weakCardValueInDU: isLibreSmartphoneNewGame(state.newGame.pluginId)
-				? parseFloat(el("fWeakCardValueInDU").value || "0.4") : 0,
-			tokenPenalty: el("fTokenPenalty").checked,
-			turnDurationSeconds: state.newGame.turnDuration * 60,
-			// Troc uniquement (voir plugins/troc/manifest.json) : 0 signifie "garder
-			// la valeur par défaut du moteur" (voir GameService.createGame).
-			startingGoods: 0,
-			// Monnaie libre uniquement (voir Game.strictTrm côté moteur) - false pour
-			// les deux autres systèmes, où le réglage n'a aucun effet de toute façon.
-			strictTrm: state.newGame.pluginId === "libre" && el("fStrictTrm").checked,
-		});
-		// Remonté par un utilisateur : le PIN tout juste généré (si la protection
-		// est active) doit être mémorisé IMMÉDIATEMENT, avant tout autre appel API
-		// concernant cette partie (voir renderGameDetail juste après, qui
-		// échouerait sinon en 403 sans que l'animateur ait eu la moindre chance de
-		// connaître ce PIN - c'est exactement le bug remonté et corrigé ici).
-		if (game.pin) {
-			storeGamePin(game.id, game.pin);
-			alert(window.GecoI18n.t("game.pin_created_alert", { pin: game.pin }));
-		}
-		// Reprise des joueurs d'une partie existante (option A) : les ajoute un par
-		// un après la création, en réutilisant simplement la route d'ajout de
-		// joueur déjà existante - pas de mécanisme spécial nécessaire.
-		if (el("fPlayerSourceReuse").checked) {
-			const names = [...document.querySelectorAll(".fReusePlayerCheck:checked")].map((cb) => cb.value);
-			for (const name of names) {
-				await Api.addPlayer(game.id, name);
-			}
-		}
-		await renderGameDetail(game.id);
-		// Remonté par l'utilisateur (31/12/2026) : "je souhaite que le joueur
-		// [l'animateur] arrive sur l'écran de la partie toujours via l'assistant
-		// et qu'il soit guidé pour ajouter des joueurs" - voir
-		// openOnboardingWizard(), seul endroit qui pose ce drapeau.
-		if (state.onboardingGuideAddPlayer) {
-			state.onboardingGuideAddPlayer = false;
-			guideAnimatorToAddPlayer();
-		}
-	};
+	el("btnNewGame").onclick = () => createGameFromForm();
 
 	el("btnAddPlayer").onclick = () => {
 		openDialog(window.GecoI18n.t("game.add_player_title"), `

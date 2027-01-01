@@ -1475,7 +1475,7 @@ msgid "wizard.later_button"
 msgstr "Later"
 
 msgid "wizard.step_mode_title"
-msgstr "Startup wizard (1/4) — Game mode"
+msgstr "Startup wizard (1/5) — Game mode"
 
 msgid "wizard.step_mode_intro"
 msgstr "How will you play? With the usual physical cards and coins, or with each player's own smartphone."
@@ -1484,19 +1484,25 @@ msgid "wizard.step_mode_wifi_note"
 msgstr "⚠️ In smartphone mode, the animator's computer and all players' smartphones must be connected to the same WIFI network to play together."
 
 msgid "wizard.step_sound_title"
-msgstr "Startup wizard (2/4) — Sound"
+msgstr "Startup wizard (2/5) — Sound"
 
 msgid "wizard.step_sound_intro"
 msgstr "Set the whistle that announces the start and end of each turn."
 
 msgid "wizard.step_money_title"
-msgstr "Startup wizard (3/4) — Game type"
+msgstr "Startup wizard (3/5) — Game type"
 
 msgid "wizard.step_money_intro"
 msgstr "Which monetary system do you want to start with? You can create other games with the other systems afterwards."
 
+msgid "wizard.step_options_title"
+msgstr "Startup wizard (4/5) — Game options"
+
+msgid "wizard.step_options_intro"
+msgstr "A few settings for this game, tailored to the monetary system you picked - changeable at any time from the \"New game\" screen."
+
 msgid "wizard.step_players_title"
-msgstr "Startup wizard (4/4) — Players"
+msgstr "Startup wizard (5/5) — Players"
 
 msgid "wizard.step_players_intro"
 msgstr "New players, or the same players as a previous game (to compare several monetary systems with the same group)?"
