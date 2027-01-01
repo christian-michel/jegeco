@@ -464,7 +464,24 @@ public class GecoServer
 	 */
 	private static void openBrowser(final String pUrl) throws java.io.IOException
 	{
-		if (java.awt.Desktop.isDesktopSupported()
+		// Remonté par l'utilisateur (01/01/2027, test réel du .flatpak sur Zorin
+		// OS après le correctif Terminal=false du 31/12/2026, qui ne suffisait
+		// pas) : le Flatpak ne lance TOUJOURS aucun navigateur. Cause probable -
+		// java.awt.Desktop.getDesktop().browse() est tenté EN PREMIER, y compris
+		// à l'intérieur du bac à sable Flatpak, où son implémentation Linux
+		// (GIO/GTK via JNI) shell-oute en interne vers des commandes comme
+		// xdg-open/gio sans vérifier leur succès réel - elle peut donc retourner
+		// SANS exception même quand rien ne s'est réellement ouvert (le bac à
+		// sable bloque la commande en coulisses), empêchant alors le repli
+		// gdbus/portail ci-dessous (déjà présent, voir son commentaire) de
+		// jamais s'exécuter puisque ce "return" a déjà eu lieu. Corrigé en
+		// sautant entièrement java.awt.Desktop quand FLATPAK_ID est présent :
+		// direct vers la liste de candidats ci-dessous, où le portail
+		// xdg-desktop-portal est tenté en premier - seule voie fiable et déjà
+		// conçue pour ce cas précis. Comportement hors Flatpak strictement
+		// inchangé.
+		if (System.getenv("FLATPAK_ID") == null //$NON-NLS-1$
+				&& java.awt.Desktop.isDesktopSupported()
 				&& java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE))
 		{
 			try

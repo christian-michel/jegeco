@@ -4877,3 +4877,101 @@ Flatpak, un seul reproduit et corrigé avec certitude** :
   la boîte et crée la partie) - confirmé aussi que ce correctif ne modifie
   rien en environnement de développement (dossier `./plugins` du dépôt
   toujours prioritaire, 108 tests toujours verts).
+
+## 01/01/2027 - Assistant d'accueil complet (création réelle de la partie + QR auto) et correctif Flatpak/AppImage
+
+Suite du retour utilisateur du 31/12/2026 ("on peut déjà tester réellement
+les paquets") : test sur un vrai poste Zorin OS après publication de
+`v1.0.11` - "Le .deb fonctionne parfaitement. Le .flatpak ne se lance
+toujours pas. L'.AppImage ne se lance pas non plus." Plus une demande de
+fond sur l'assistant d'accueil : poser plus de questions (options de la
+partie selon le système monétaire), créer réellement la partie en fin de
+parcours (au lieu de se contenter de préremplir le formulaire réel pour un
+clic manuel), et afficher automatiquement le QR code d'inscription dans la
+section Joueurs pour une nouvelle partie smartphone.
+
+- **Auto-lancement de l'assistant après création du profil admin** : déjà
+  satisfait par le code existant (`bindAuthForms()` → `initAppAfterAuth()`
+  → `openOnboardingWizard()` si `ONBOARDING_DONE_KEY` absent) - vérifié
+  empiriquement (serveur neuf, base H2 et `~/.geconomicus-plugins` effacés,
+  Playwright) : l'étape 1/5 s'affiche bien immédiatement après soumission du
+  formulaire de création de compte, sans action supplémentaire. Aucun
+  correctif nécessaire sur ce point.
+- **Nouvelle étape 4/5 "Options de la partie"** (`stepOptions()`,
+  `app.js`) : insérée entre le choix du système monétaire (désormais 3/5) et
+  l'étape joueurs (désormais 5/5) - reprend Nom/Lieu/Animateur/Durée de
+  tour/Nombre de tours pour les trois systèmes, plus les champs spécifiques
+  déjà existants sur l'écran "Nouvelle partie" (`#fMoneyCardsFactor` en
+  dette, `#fTokenPenalty`/`#fStrictTrm`/`#fWeakCardValueInDU` en libre,
+  `#fWeakCoinValue` hors troc), visibles/masqués selon le plugin choisi à
+  l'étape précédente (`moneyChosen.id`). Recopiés vers les VRAIS champs du
+  formulaire au passage à l'étape suivante (jamais de logique de création
+  dupliquée) - `#fTurns`/`#fTurnDuration` recopiés via un `Event("change")`
+  explicitement déclenché, pour que les écouteurs déjà existants
+  (`state.newGame.turns`/`turnDuration`) s'appliquent normalement, une
+  simple affectation `.value` ne déclenchant jamais cet événement.
+- **L'étape finale (5/5, Joueurs) crée désormais réellement la partie** :
+  extraction de l'ancien `btnNewGame.onclick` vers une fonction
+  `createGameFromForm()` de PORTÉE GLOBALE (hors de `bindActions()`,
+  jamais une fonction imbriquée) - partagée entre le clic manuel et
+  l'assistant, sans dupliquer la logique de création (payload
+  `Api.createGame`, gestion du PIN, reprise de joueurs, etc., strictement
+  inchangés). Piège délibérément évité ici, déjà rencontré et corrigé une
+  fois dans ce projet (20/10/2026, `getPlayerStatusBadge`) : une fonction
+  définie comme closure à l'intérieur de `bindActions()` n'aurait pas été
+  visible depuis `openOnboardingWizard()`, une fonction de portée globale
+  distincte - `ReferenceError` systématique, silencieusement avalé par le
+  même mécanisme de `onSubmit` fire-and-forget déjà documenté plus haut.
+- **QR auto-affiché en mode smartphone + nouvelle partie** : le drapeau
+  `state.onboardingGuideAddPlayer` (jusqu'ici un simple booléen) devient une
+  chaîne ("qr"/"manual") ou `false` - posée par l'étape Joueurs juste avant
+  d'appeler `createGameFromForm()`, selon le mode (`mAppSettings.gameMode`)
+  ET le choix nouveaux/repris (`reuse` - jamais affichée/guidée pour une
+  reprise, les joueurs étant déjà ajoutés). `createGameFromForm()`, après
+  `renderGameDetail()`, clique l'onglet "Joueurs" puis appelle
+  `renderInviteQr(game.id)` pour "qr", ou conserve l'ancien comportement
+  `guideAnimatorToAddPlayer()` pour "manual" (mode classique, surlignage du
+  bouton "+ Joueur"). Fonctionne aussi en dette+smartphone malgré l'onglet
+  "Joueurs" masqué dans ce système (le panneau Joueurs, lui, reste affiché
+  en permanence pour la dette - voir `renderGameDetail()` - seul le clic sur
+  l'onglet, sans effet visible, est harmless).
+- **Assistant renuméroté 1/5 à 5/5** dans les titres i18n
+  (`wizard.step_*_title`, fr.po/en.po) - deux nouvelles clés ajoutées
+  (`wizard.step_options_title`/`_intro`), script de vérification i18n
+  toujours sans clé manquante.
+- **Correctif Flatpak - `GecoServer.openBrowser()`** : `java.awt.Desktop.
+  getDesktop().browse()` est désormais sauté ENTIÈREMENT quand `FLATPAK_ID`
+  est présent, direct vers la liste de candidats (portail
+  xdg-desktop-portal en premier, déjà présent depuis le 30/12/2026).
+  Diagnostic (non vérifiable sur poste Flatpak réel dans cet environnement,
+  raisonnement seul) : l'implémentation Linux de `Desktop.browse()`
+  (GIO/GTK via JNI) shell-oute en interne vers des commandes similaires à
+  xdg-open SANS vérifier leur succès réel - à l'intérieur du bac à sable
+  Flatpak, cet appel interne peut échouer silencieusement tout en laissant
+  `browse()` retourner SANS exception, empêchant alors le `return` précoce
+  de laisser la main au repli gdbus/portail déjà écrit mais jamais atteint.
+  Comportement hors Flatpak strictement inchangé (la condition ajoutée ne
+  fait qu'exclure ce cas précis). **À confirmer par l'utilisateur sur sa
+  prochaine installation Flatpak réelle** - seule vérification possible
+  dans cet environnement : lecture de code + test du comportement identique
+  hors Flatpak (repli sur `xdg-open`, absent ici, erreur journalisée
+  proprement sans crash, inchangé).
+- **AppImage qui ne se lance pas au double-clic** : pas un bug de ce
+  dépôt - c'est le comportement universel de TOUT fichier `.AppImage`
+  téléchargé depuis un navigateur (le "bit exécutable" n'est jamais
+  conservé par un téléchargement, par sécurité du système) - nécessite un
+  `chmod +x` ou la case "Autoriser l'exécution..." des propriétés du
+  fichier avant le tout premier lancement. Documenté dans `README.md`
+  (nouvelle note juste sous le tableau des téléchargements) plutôt que
+  "corrigé" en code, puisqu'aucun changement de ce dépôt ne peut
+  contourner ce comportement du système d'exploitation/navigateur de
+  l'utilisateur.
+- **Vérifié par un parcours Playwright complet des trois systèmes
+  monétaires** (dette+smartphone, libre+smartphone, troc+classique) :
+  assistant 1/5 à 5/5 jusqu'au bout pour chacun, partie réellement créée
+  à chaque fois (vérifié par capture d'écran), dialogue fermé, atterrissage
+  sur "Partie en cours", QR auto-affiché pour les deux systèmes
+  smartphone (dette ET libre), bouton "+ Joueur" surligné pour le troc
+  classique, 0 erreur JS/console dans les trois cas. Suite complète
+  (113 tests geco-engine+geco-server) et script de vérification i18n
+  toujours verts après ce chantier.
