@@ -23,8 +23,8 @@ permissions:
 jobs:
   # ------------------------------------------------------------------
   # Compile le jar exécutable (geco-server, celui que run.sh lance) et
-  # calcule une fois le numéro de version utilisé par les 3 OS ensuite -
-  # évite de dupliquer ce calcul dans chaque job de la matrice.
+  # calcule une fois le numéro de version utilisé par tous les jobs
+  # suivants - évite de dupliquer ce calcul dans chaque job de la matrice.
   # ------------------------------------------------------------------
   prepare:
     runs-on: ubuntu-latest
@@ -49,14 +49,33 @@ jobs:
           echo "app_version=$NUMERIC_VERSION" >> "$GITHUB_OUTPUT"
 
   # ------------------------------------------------------------------
-  # Un job par plateforme cible - chacun compile puis empaquette avec
-  # jpackage (inclus dans le JDK 21, pas d'outil tiers à installer) :
-  #   - Windows -> .exe (WiX Toolset déjà présent sur windows-latest)
-  #   - macOS   -> .dmg
-  #   - Linux   -> .deb + .rpm + .AppImage (portable, ne nécessite pas
-  #                d'installation)
-  # Le Flatpak est construit séparément (job flatpak ci-dessous) car il ne
-  # passe pas par jpackage mais par un manifeste dédié (.flatpak-manifest.yml).
+  # Un job par plateforme/architecture cible - chacun compile puis
+  # empaquette avec jpackage (inclus dans le JDK 21, pas d'outil tiers à
+  # installer pour les formats natifs) :
+  #   - Windows x86_64          -> .exe (WiX Toolset déjà présent sur windows-latest)
+  #   - macOS Apple Silicon/Intel -> .dmg (un job par architecture - jpackage
+  #     ne sait embarquer qu'un JDK de l'architecture de la machine qui le
+  #     lance, AUCUNE compilation croisée possible - runners macOS-14 (arm64,
+  #     "Apple Silicon") et macOS-13 (x86_64, dernier runner Intel encore
+  #     proposé par GitHub) plutôt que "macos-latest", qui migre avec le temps
+  #     et désignerait tantôt l'un tantôt l'autre de façon implicite)
+  #   - Linux x86_64/ARM64      -> .deb + .rpm + .AppImage + tarball (idem :
+  #     ubuntu-latest est un runner x86_64, ubuntu-24.04-arm un runner ARM64
+  #     NATIF proposé gratuitement par GitHub depuis 2025 - jamais
+  #     d'émulation QEMU ici, donc aussi fiable/rapide que le job x86_64)
+  # Étendu le 01/01/2027, remonté par l'utilisateur ("je souhaite ajouter les
+  # fusions ci-dessous") : split Intel/Apple Silicon (un seul .dmg "macos-
+  # latest" ne couvrait jusqu'ici qu'une seule architecture à la fois selon
+  # ce que GitHub décide que "latest" désigne), ajout d'un job Linux ARM64
+  # complet (mêmes formats que x86_64) et d'une tarball portable sur les deux
+  # architectures Linux. Le Flatpak (job dédié plus bas) et le paquet Arch
+  # Linux (job dédié encore plus bas, car jpackage ne sait produire ni l'un
+  # ni l'autre directement) suivent le même principe x86_64/ARM64.
+  # RISC-V et FreeBSD restent hors de ce pipeline pour l'instant (décision
+  # utilisateur du 01/01/2027, "faire le reste d'abord") : GitHub n'propose
+  # aucun runner hébergé pour l'un ou l'autre (seule option : émulation QEMU
+  # lente et fragile, ou VM auto-hébergée), et jpackage ne supporte de toute
+  # façon pas FreeBSD comme plateforme cible, quel que soit le runner.
   # ------------------------------------------------------------------
   package:
     needs: prepare
@@ -66,10 +85,24 @@ jobs:
         include:
           - os: windows-latest
             jpackage_type: exe
-          - os: macos-latest
+            platform: windows
+            arch: x86_64
+          - os: macos-14
             jpackage_type: dmg
+            platform: macos
+            arch: apple-silicon
+          - os: macos-13
+            jpackage_type: dmg
+            platform: macos
+            arch: intel
           - os: ubuntu-latest
             jpackage_type: deb
+            platform: linux
+            arch: x86_64
+          - os: ubuntu-24.04-arm
+            jpackage_type: deb
+            platform: linux
+            arch: arm64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +114,7 @@ jobs:
           java-version: "21"
 
       - name: Installe fakeroot, rpmbuild et ImageMagick (requis par jpackage/AppImage)
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.platform == 'linux'
         run: sudo apt-get update && sudo apt-get install -y fakeroot rpm imagemagick
 
       - name: Compile le jar exécutable (geco-server, avec ses dépendances geco-engine)
@@ -102,8 +135,8 @@ jobs:
         shell: bash
         run: |
           mkdir -p icon-build
-          case "${{ matrix.os }}" in
-            windows-latest)
+          case "${{ matrix.platform }}" in
+            windows)
               # jpackage exige un .ico sur Windows. Construit via GDI+ (.NET,
               # déjà présent sur le runner, aucun outil tiers à installer) :
               # Bitmap.GetHicon() plafonne à 256x256, largement suffisant pour
@@ -119,12 +152,12 @@ jobs:
               '
               echo "ICON_PATH=icon-build/icon.ico" >> "$GITHUB_ENV"
               ;;
-            macos-latest)
+            macos)
               # jpackage exige un .icns sur macOS. Construit via iconutil,
-              # outil Apple préinstallé sur les runners macOS - les tailles
-              # exigées par la convention .iconset correspondent exactement à
-              # celles déjà présentes dans packaging/icon/, aucun redimensionnement
-              # nécessaire.
+              # outil Apple préinstallé sur les runners macOS (Intel et Apple
+              # Silicon) - les tailles exigées par la convention .iconset
+              # correspondent exactement à celles déjà présentes dans
+              # packaging/icon/, aucun redimensionnement nécessaire.
               ICONSET=icon-build/icon.iconset
               mkdir -p "$ICONSET"
               cp packaging/icon/icon-16.png   "$ICONSET/icon_16x16.png"
@@ -140,7 +173,7 @@ jobs:
               iconutil -c icns "$ICONSET" -o icon-build/icon.icns
               echo "ICON_PATH=icon-build/icon.icns" >> "$GITHUB_ENV"
               ;;
-            ubuntu-latest)
+            linux)
               # jpackage accepte directement un .png sur Linux.
               echo "ICON_PATH=packaging/icon/icon-128.png" >> "$GITHUB_ENV"
               ;;
@@ -164,7 +197,7 @@ jobs:
       # lieu du texte brut que --license-file aurait collé tel quel sans
       # identifiant reconnaissable par les outils.
       - name: Prépare les ressources jpackage personnalisées (Linux uniquement) - catégorie, licence, AppStream
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.platform == 'linux'
         shell: bash
         run: |
           mkdir -p linux-resources metainfo-payload/metainfo
@@ -199,11 +232,11 @@ jobs:
           # commentaire ci-dessus) - option spécifique Linux, jpackage rejette
           # une option d'une autre plateforme (déjà vérifié avec d'autres
           # options --linux-*/--win-* dans ce fichier), donc uniquement dans
-          # la branche ubuntu-latest ci-dessous, jamais passée sans condition.
+          # la branche linux ci-dessous, jamais passée sans condition.
           EXTRA_ARGS=()
-          case "${{ matrix.os }}" in
-            windows-latest) EXTRA_ARGS+=(--win-shortcut --win-menu) ;;
-            ubuntu-latest)
+          case "${{ matrix.platform }}" in
+            windows) EXTRA_ARGS+=(--win-shortcut --win-menu) ;;
+            linux)
               # Pas de --license-file : le copyright DEP-5 complet (avec
               # l'identifiant SPDX en tête) est déjà fourni intégralement par
               # la surcharge --resource-dir ci-dessus, --license-file n'y
@@ -226,14 +259,37 @@ jobs:
             --dest dist-output \
             "${EXTRA_ARGS[@]}"
 
+      # Sur macOS, jpackage ne distingue jamais l'architecture dans le nom du
+      # .dmg ("Geconomicus-1.0.10.dmg" dans les deux cas) - les deux jobs
+      # (Apple Silicon / Intel) produiraient donc un fichier IDENTIQUEMENT
+      # nommé, qui s'écraserait l'un l'autre une fois attachés à la même
+      # Release GitHub (publish télécharge tous les artefacts dans UN SEUL
+      # dossier à plat, merge-multiple: true). Renommage explicite ici avec
+      # le libellé demandé par l'utilisateur (01/01/2027) : "Apple Silicon"/
+      # "Apple Intel".
+      - name: Renomme le .dmg avec son architecture (macOS uniquement)
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          case "${{ matrix.arch }}" in
+            apple-silicon) LABEL="Apple-Silicon" ;;
+            intel) LABEL="Apple-Intel" ;;
+          esac
+          for f in dist-output/*.dmg; do
+            mv "$f" "dist-output/Geconomicus-${{ needs.prepare.outputs.app_version }}-${LABEL}.dmg"
+          done
+
       # .rpm, en plus du .deb, pour les distributions Linux basées RPM
       # (Fedora, openSUSE, RHEL...) - jpackage le génère directement, comme
       # le .deb, une fois rpmbuild installé. --linux-rpm-license-type pose
       # directement le tag standard "License:" du spec RPM (contrairement au
       # .deb, les logithèques basées RPM/PackageKit le lisent nativement,
       # pas besoin de l'astuce AppStream ci-dessus pour ce format).
+      # rpmbuild nomme lui-même le fichier avec l'architecture RÉELLE de la
+      # machine qui le lance (x86_64 ou aarch64) - aucun renommage manuel
+      # nécessaire ici, contrairement au .dmg ci-dessus.
       - name: Empaquette aussi en .rpm (Linux uniquement)
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.platform == 'linux'
         shell: bash
         run: |
           jpackage \
@@ -253,11 +309,12 @@ jobs:
             --linux-rpm-license-type "GPL-3.0" \
             --dest dist-output
 
-      # AppImage, en plus du .deb, uniquement sur le job Linux - portable, ne
-      # nécessite aucune installation côté utilisateur (contrairement au .deb,
-      # qui suppose une distribution basée Debian/Ubuntu).
-      - name: Construit aussi une AppImage (Linux uniquement)
-        if: matrix.os == 'ubuntu-latest'
+      # app-image : forme intermédiaire non compressée (un dossier autonome
+      # avec sa propre JVM embarquée, sans installeur) - jamais publiée telle
+      # quelle, mais réutilisée par l'AppImage ET la tarball ci-dessous, pour
+      # ne construire cette base qu'une seule fois par architecture.
+      - name: Construit l'app-image intermédiaire (Linux uniquement, réutilisée par AppImage et tarball)
+        if: matrix.platform == 'linux'
         shell: bash
         run: |
           jpackage \
@@ -271,8 +328,22 @@ jobs:
             --icon "$ICON_PATH" \
             --dest appimage-build
 
-          wget -q https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool
-          chmod +x appimagetool
+      # AppImage, en plus du .deb, uniquement sur les jobs Linux - portable,
+      # ne nécessite aucune installation côté utilisateur (contrairement au
+      # .deb, qui suppose une distribution basée Debian/Ubuntu).
+      # Étendu le 01/01/2027 à l'ARM64 (demande utilisateur) : appimagetool
+      # est lui-même distribué en plusieurs binaires selon l'architecture
+      # CIBLE (x86_64/aarch64) - jamais le même binaire pour les deux, d'où le
+      # choix dynamique ci-dessous plutôt que l'URL x86_64 codée en dur
+      # jusqu'ici.
+      - name: Construit aussi une AppImage (Linux uniquement)
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          case "${{ matrix.arch }}" in
+            x86_64) APPIMAGETOOL_ARCH=x86_64 ;;
+            arm64)  APPIMAGETOOL_ARCH=aarch64 ;;
+          esac
 
           APPDIR=AppDir
           mkdir -p "$APPDIR/usr"
@@ -292,26 +363,43 @@ jobs:
           Categories=Game;
           EOF
           cp packaging/icon/icon-128.png "$APPDIR/geconomicus.png"
+
+          wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-${APPIMAGETOOL_ARCH}.AppImage" -O appimagetool
+          chmod +x appimagetool
           # --appimage-extract-and-run : appimagetool est lui-même distribué
           # comme une AppImage, qui a normalement besoin de FUSE pour se
-          # monter - absent des runners GitHub ubuntu-latest (noble). Cette
-          # option contourne le montage FUSE (extraction directe puis
-          # exécution), sans incidence sur l'AppImage PRODUITE en sortie.
-          ARCH=x86_64 ./appimagetool --appimage-extract-and-run "$APPDIR" "Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.AppImage"
+          # monter - absent des runners GitHub ubuntu-latest/ubuntu-24.04-arm
+          # (noble). Cette option contourne le montage FUSE (extraction
+          # directe puis exécution), sans incidence sur l'AppImage PRODUITE en
+          # sortie.
+          ARCH="$APPIMAGETOOL_ARCH" ./appimagetool --appimage-extract-and-run "$APPDIR" "Geconomicus-${{ needs.prepare.outputs.app_version }}-${{ matrix.arch }}.AppImage"
           mkdir -p dist-output
           mv Geconomicus-*.AppImage dist-output/
+
+      # Tarball portable, ajoutée le 01/01/2027 (demande utilisateur) : la
+      # même app-image que l'AppImage ci-dessus, sans la forme AppImage elle-
+      # même - pour qui préfère une simple archive à décompresser (pas besoin
+      # du moindre support AppImage/FUSE côté utilisateur, utile par exemple
+      # dans un conteneur ou un environnement minimal).
+      - name: Construit aussi une tarball portable (Linux uniquement)
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          tar -C appimage-build -czf "dist-output/Geconomicus-${{ needs.prepare.outputs.app_version }}-linux-${{ matrix.arch }}.tar.gz" Geconomicus
 
       - name: Téléverse les paquets de ce job comme artefacts temporaires
         uses: actions/upload-artifact@v4
         with:
-          name: packages-${{ matrix.os }}
+          name: packages-${{ matrix.platform }}-${{ matrix.arch }}
           path: dist-output/*
           if-no-files-found: error
 
   # ------------------------------------------------------------------
   # Compile le jar une fois, sur un runner normal (mvn y est préinstallé) -
-  # réutilisé par le job flatpak ci-dessous, qui tourne dans un conteneur
-  # Fedora (image flatpak-builder) qui n'a pas Maven.
+  # réutilisé par les jobs flatpak et arch-linux ci-dessous, qui tournent
+  # dans des conteneurs (Fedora/Arch) sans Maven. Le jar est strictement le
+  # même bytecode JVM quelle que soit l'architecture CPU finale - une seule
+  # compilation suffit pour toutes les architectures cibles.
   # ------------------------------------------------------------------
   build-jar:
     needs: prepare
@@ -333,11 +421,12 @@ jobs:
           name: geco-server-jar
           path: geco-server/target/geco-server.jar
 
-      # Paquet supplémentaire, demandé par l'utilisateur en complément des 6
+      # Paquet supplémentaire, demandé par l'utilisateur en complément des
       # installeurs/paquets natifs ci-dessus : le jar shadé brut, pour qui a
       # déjà Java installé et préfère `java -jar` sans passer par un
       # installeur - nom explicite sur le JDK requis (LTS 21), pas de JRE
-      # embarquée contrairement aux autres formats.
+      # embarquée contrairement aux autres formats. Architecture-neutre
+      # (bytecode JVM) : un seul fichier suffit pour toutes les machines.
       - name: Prépare le jar comme paquet de release à part (nécessite Java 21 LTS)
         run: |
           mkdir -p dist-output-jar
@@ -353,11 +442,24 @@ jobs:
   # ------------------------------------------------------------------
   # Flatpak - construit à part de jpackage, via le manifeste dédié
   # flatpak/org.jegeco.Geconomicus.yml (JDK embarqué dans le paquet au
-  # moment du build, cf. commentaires du manifeste).
+  # moment du build, cf. commentaires du manifeste). Un job par architecture
+  # (x86_64/aarch64, ajouté le 01/01/2027 à la demande de l'utilisateur) :
+  # le paramètre `arch` de flatpak-builder sélectionne le runtime/SDK
+  # freedesktop de cette architecture - lancé sur un runner ARM64 NATIF
+  # (ubuntu-24.04-arm) pour l'aarch64, jamais une émulation croisée depuis
+  # x86_64 (plus lente et moins fiable).
   # ------------------------------------------------------------------
   flatpak:
     needs: [prepare, build-jar]
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
     container:
       image: bilelmoussaoui/flatpak-github-actions:freedesktop-23.08
       options: --privileged
@@ -374,15 +476,145 @@ jobs:
 
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
-          bundle: Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.flatpak
+          bundle: Geconomicus-${{ needs.prepare.outputs.app_version }}-${{ matrix.arch }}.flatpak
           manifest-path: flatpak/org.jegeco.Geconomicus.yml
+          arch: ${{ matrix.arch }}
           cache: false
 
       - name: Téléverse le paquet Flatpak comme artefact temporaire
         uses: actions/upload-artifact@v4
         with:
-          name: packages-flatpak
+          name: packages-flatpak-${{ matrix.arch }}
           path: "*.flatpak"
+          if-no-files-found: error
+
+  # ------------------------------------------------------------------
+  # Paquet Arch Linux (.pkg.tar.zst), ajouté le 01/01/2027 à la demande de
+  # l'utilisateur - jpackage ne sait produire NI .pkg.tar.zst NI aucun
+  # équivalent pacman, contrairement au .deb/.rpm (d'où ce job entièrement à
+  # part) : reconstruit sa propre app-image avec jpackage (via le JDK 21
+  # installé par pacman dans le conteneur, à partir du même jar que les
+  # autres jobs), puis l'empaquette avec un PKGBUILD minimal qui se contente
+  # de la copier telle quelle (aucune compilation dans ce PKGBUILD).
+  #
+  # x86_64 tourne dans l'image officielle "archlinux" (Arch Linux lui-même
+  # n'existe QUE pour x86_64 - il n'y a pas de variante ARM64 du projet Arch
+  # Linux proprement dit). Pour ARM64, on utilise donc une image de Arch
+  # Linux ARM (ALARM, https://archlinuxarm.org/ - un projet FRÈRE mais
+  # DISTINCT d'Arch Linux, avec ses propres dépôts), lancée sur un runner
+  # ARM64 natif (ubuntu-24.04-arm) pour rester 100% native, sans émulation.
+  # Image choisie (menci/archlinuxarm:base, publique, multi-arch incluant
+  # aarch64) faute d'image ARM64 officielle équivalente à "archlinux" -
+  # **non revalidée en conditions réelles CI au moment de ce commit** (le
+  # bac à sable de développement local n'a pas d'accès réseau sortant depuis
+  # un conteneur Docker pour tester un vrai `pacman -Sy`, seul le job
+  # x86_64, qui lui utilise l'image officielle, a pu être testé localement
+  # de bout en bout avant ce commit) - à surveiller sur la toute première
+  # release réellement publiée avec ce job.
+  # ------------------------------------------------------------------
+  arch-linux:
+    needs: [prepare, build-jar]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            container_image: archlinux:latest
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            container_image: menci/archlinuxarm:base
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    container:
+      image: ${{ matrix.container_image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Installe les outils de paquetage (pacman) et le JDK 21
+        run: |
+          pacman -Sy --noconfirm
+          pacman -S --noconfirm --needed base-devel fakeroot jdk21-openjdk wget
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: geco-server-jar
+          path: dist-input
+
+      - name: Construit l'app-image avec jpackage
+        run: |
+          export JAVA_HOME=/usr/lib/jvm/java-21-openjdk
+          export PATH="$JAVA_HOME/bin:$PATH"
+          jpackage \
+            --type app-image \
+            --input dist-input \
+            --main-jar geco-server.jar \
+            --main-class jyt.geconomicus.helper.server.GecoServer \
+            --java-options "-DGECO_RELEASE_BUILD=true" \
+            --name Geconomicus \
+            --app-version "${{ needs.prepare.outputs.app_version }}" \
+            --icon packaging/icon/icon-128.png \
+            --dest appimage-build
+
+      - name: Prépare le PKGBUILD et les ressources (.desktop, icône)
+        run: |
+          # "arch=" du PKGBUILD : vocabulaire pacman standard ("aarch64",
+          # jamais "arm64") - distinct du libellé "arm64" choisi pour nommer
+          # les artefacts/fichiers de ce pipeline (voir matrix.arch), d'où
+          # cette traduction explicite avant de l'injecter dans le PKGBUILD.
+          case "${{ matrix.arch }}" in
+            x86_64) PKG_ARCH=x86_64 ;;
+            arm64)  PKG_ARCH=aarch64 ;;
+          esac
+
+          mkdir -p arch-build
+          cp packaging/icon/icon-128.png arch-build/icon-128.png
+          cat > arch-build/geconomicus.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Geconomicus
+          Exec=geconomicus
+          Icon=org.jegeco.Geconomicus
+          Categories=Game;
+          EOF
+          cat > arch-build/PKGBUILD <<EOF
+          # Maintainer: Projet jegeco
+          pkgname=geconomicus
+          pkgver=${{ needs.prepare.outputs.app_version }}
+          pkgrel=1
+          pkgdesc="Outil d'animation des parties de Geconomicus (dette/libre/troc)"
+          arch=('$PKG_ARCH')
+          url="https://github.com/christian-michel/jegeco"
+          license=('GPL3')
+          options=(!strip)
+
+          package() {
+            install -dm755 "\$pkgdir/opt/geconomicus"
+            cp -r "\$startdir/../appimage-build/Geconomicus"/* "\$pkgdir/opt/geconomicus/"
+            install -dm755 "\$pkgdir/usr/bin"
+            ln -s /opt/geconomicus/bin/Geconomicus "\$pkgdir/usr/bin/geconomicus"
+            install -Dm644 "\$startdir/geconomicus.desktop" "\$pkgdir/usr/share/applications/org.jegeco.Geconomicus.desktop"
+            install -Dm644 "\$startdir/icon-128.png" "\$pkgdir/usr/share/icons/hicolor/128x128/apps/org.jegeco.Geconomicus.png"
+          }
+          EOF
+
+      # makepkg refuse catégoriquement de s'exécuter en root (protection
+      # historique d'Arch contre l'écrasement accidentel du système hôte) -
+      # les jobs "container:" de GitHub Actions s'exécutent en root par
+      # défaut, d'où la création d'un utilisateur de compilation dédié, le
+      # temps de cette seule étape.
+      - name: Construit le paquet avec makepkg (utilisateur non-root dédié)
+        run: |
+          useradd -m builder
+          chown -R builder:builder "$GITHUB_WORKSPACE"
+          su builder -c "cd '$GITHUB_WORKSPACE/arch-build' && makepkg -f --noconfirm"
+          mkdir -p dist-output
+          mv arch-build/*.pkg.tar.zst dist-output/
+
+      - name: Téléverse le paquet Arch comme artefact temporaire
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages-arch-${{ matrix.arch }}
+          path: dist-output/*
           if-no-files-found: error
 
   # ------------------------------------------------------------------
@@ -391,7 +623,7 @@ jobs:
   # "beta" ou "alpha" - publiée directement sinon).
   # ------------------------------------------------------------------
   publish:
-    needs: [prepare, package, build-jar, flatpak]
+    needs: [prepare, package, build-jar, flatpak, arch-linux]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -422,12 +654,22 @@ jobs:
           files: all-packages/*
           body: |
             Paquets compilés pour cette version :
-            - Windows : fichier `.exe` (installeur)
-            - macOS : fichier `.dmg`
-            - Linux : fichier `.deb` (Debian/Ubuntu), `.rpm` (Fedora/openSUSE/RHEL),
-              `.AppImage` (portable, toutes distributions) et `.flatpak`
+            - Windows (x86_64) : fichier `.exe` (installeur)
+            - macOS : fichier `.dmg`, un pour Apple Silicon (arm64) et un pour
+              Apple Intel (x86_64)
+            - Linux (x86_64 et ARM64) : fichier `.deb` (Debian/Ubuntu), `.rpm`
+              (Fedora/openSUSE/RHEL), `.AppImage` (portable, toutes
+              distributions), `.flatpak` et une tarball `.tar.gz` portable
+            - Arch Linux (x86_64 et ARM64, via Arch Linux ARM) : fichier
+              `.pkg.tar.zst` (`pacman -U`)
             - Tous systèmes avec **Java 21 LTS déjà installé** : fichier
               `.jar` (`java -jar Geconomicus-*.jar`) - contrairement aux
               paquets ci-dessus, ne contient pas sa propre JVM.
+
+            RISC-V 64 (Debian/RPM/tarball) et FreeBSD (tarball/paquet) ne sont
+            pas encore couverts par ce pipeline - voir le commentaire du job
+            "package" dans `.github/workflows/release.yml` pour le détail des
+            raisons techniques (aucun runner hébergé gratuit, et jpackage ne
+            supporte pas FreeBSD comme plateforme cible).
 
             Voir le [README](https://github.com/${{ github.repository }}#t%C3%A9l%C3%A9chargements) pour le détail.
