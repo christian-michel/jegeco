@@ -481,42 +481,61 @@ jobs:
           arch: x86_64
           cache: false
 
-      # Diagnostic temporaire (remonté par l'utilisateur, 02/01/2027, test réel
-      # sur Zorin OS) : "le Flatpak s'installe et se désinstalle bien [...] mais
-      # impossible de le lancer - il semble ne pas s'exécuter, ou bien il
-      # s'exécute et se ferme instantanément." Aucun accès réseau à Flathub
-      # dans le bac à sable de développement (voir docs/03, entrée du
-      # 02/01/2027) pour reproduire localement - ce conteneur CI, lui, a déjà
-      # un accès réseau Flathub fonctionnel (utilisé par flatpak-builder
-      # ci-dessus) : installe et lance RÉELLEMENT le paquet tout juste
-      # construit, pour capturer sa sortie standard/erreur réelle plutôt que
-      # deviner. `continue-on-error: true` - ce diagnostic ne doit jamais faire
-      # échouer la publication d'une release, seulement informer. À retirer une
-      # fois le bug identifié et corrigé.
-      - name: "Diagnostic (temporaire) - installe et lance le Flatpak pour capturer une éventuelle erreur de démarrage"
-        continue-on-error: true
+      # Test de fumée PERMANENT et BLOQUANT (ajouté le 02/01/2027, suite au bug
+      # réel remonté par l'utilisateur sur Zorin OS le même jour : "le Flatpak
+      # s'installe et se désinstalle bien [...] mais impossible de le lancer -
+      # il semble s'exécuter et se fermer instantanément"). Leçon de cet
+      # épisode, documentée en détail dans docs/03-architecture-technique.md
+      # et docs/15-checklist-flatpak.md : un `flatpak-builder` qui réussit
+      # prouve seulement que le paquet se CONSTRUIT, jamais qu'il se LANCE -
+      # 3 correctifs successifs (liens symboliques cassés, bibliothèque
+      # manquante, structure imbriquée de l'extension SDK openjdk21) ont
+      # chacun fait "réussir" le build sans jamais garantir un lancement
+      # fonctionnel, découvert uniquement via un diagnostic CI qui installait
+      # et lançait RÉELLEMENT le paquet construit. Ce test, désormais
+      # permanent (PAS de continue-on-error - un échec ici bloque
+      # légitimement toute la release, comme le ferait un test unitaire
+      # rouge), installe le paquet et vérifie que le serveur web démarre
+      # réellement (recherche la chaîne de log caractéristique du démarrage
+      # réussi émise par GecoServer.java) avant d'autoriser la suite du
+      # pipeline - jamais se fier au seul succès de la construction.
+      - name: "Test de fumée - installe et lance réellement le Flatpak construit, vérifie que le serveur démarre"
         run: |
           set -x
           flatpak install --user -y --bundle Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.flatpak
           (command -v Xvfb >/dev/null 2>&1) || (command -v dnf >/dev/null 2>&1 && dnf install -y xorg-x11-server-Xvfb dbus-x11) || (command -v apt-get >/dev/null 2>&1 && apt-get update -y && apt-get install -y xvfb dbus-x11) || true
           set +e
           if command -v xvfb-run >/dev/null 2>&1; then
-            xvfb-run -a dbus-run-session -- timeout 15 flatpak run --user org.jegeco.Geconomicus > flatpak-run.log 2>&1
+            xvfb-run -a dbus-run-session -- timeout 20 flatpak run --user org.jegeco.Geconomicus > flatpak-smoke-test.log 2>&1
           else
-            dbus-run-session -- timeout 15 flatpak run --user org.jegeco.Geconomicus > flatpak-run.log 2>&1
+            dbus-run-session -- timeout 20 flatpak run --user org.jegeco.Geconomicus > flatpak-smoke-test.log 2>&1
           fi
-          echo "Code de sortie : $?"
-          echo "--- Sortie complète (flatpak-run.log) ---"
-          cat flatpak-run.log || true
-          echo "--- Diagnostic complémentaire 2 (02/01/2027) : structure réelle de /app/jdk/jvm (bin/java de haut niveau orphelin de son lib ?) ---"
-          flatpak run --user --command=sh org.jegeco.Geconomicus -c "echo '== find /app/jdk/jvm (3 niveaux) =='; find /app/jdk/jvm -maxdepth 3 2>&1; echo '== ldd sur le java niché sous jvm (si trouvé) =='; REALJAVA=\$(find /app/jdk/jvm -maxdepth 3 -type f -name java -path '*/bin/*' | head -1); echo \"trouvé : \$REALJAVA\"; [ -n \"\$REALJAVA\" ] && ldd \"\$REALJAVA\" 2>&1" 2>&1 || true
+          EXIT_CODE=$?
+          echo "Code de sortie : $EXIT_CODE"
+          echo "--- Sortie complète (flatpak-smoke-test.log) ---"
+          cat flatpak-smoke-test.log || true
+          set -e
+          # Code 124 = le timeout a dû couper le processus : preuve qu'il
+          # tournait encore normalement 20s après son lancement (un serveur
+          # web ne se termine jamais tout seul). Tout autre code signifie que
+          # le processus s'est terminé par lui-même (plantage) avant le
+          # timeout - toujours un échec, quelle que soit la raison.
+          if [ "$EXIT_CODE" -ne 124 ]; then
+            echo "ÉCHEC : le Flatpak ne tourne plus au bout du délai de test (code $EXIT_CODE, attendu 124) - voir le log ci-dessus."
+            exit 1
+          fi
+          if ! grep -q "Geconomicus Helper Server demarre sur" flatpak-smoke-test.log; then
+            echo "ÉCHEC : le serveur web ne semble jamais avoir démarré (chaîne de log attendue absente) - voir le log ci-dessus."
+            exit 1
+          fi
+          echo "OK : le serveur a démarré normalement et tournait encore au bout du délai de test."
 
-      - name: Téléverse le journal de diagnostic Flatpak comme artefact temporaire
+      - name: Téléverse le journal du test de fumée Flatpak comme artefact (diagnostic en cas d'échec futur)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: diagnostic-flatpak-run-log
-          path: flatpak-run.log
+          name: flatpak-smoke-test-log
+          path: flatpak-smoke-test.log
           if-no-files-found: warn
 
       - name: Téléverse le paquet Flatpak comme artefact temporaire
@@ -579,6 +598,40 @@ jobs:
           flatpak build-bundle --arch=aarch64 repo \
             "Geconomicus-${{ needs.prepare.outputs.app_version }}-aarch64.flatpak" \
             org.jegeco.Geconomicus
+
+      # Même test de fumée PERMANENT que le job x86_64 ci-dessus (voir son
+      # commentaire pour le détail complet du bug et la justification) -
+      # natif sur ce runner ARM64, sans conteneur, flatpak/flatpak-builder
+      # déjà installés via apt plus haut dans ce job.
+      - name: "Test de fumée - installe et lance réellement le Flatpak ARM64 construit, vérifie que le serveur démarre"
+        run: |
+          set -x
+          flatpak install --user -y --bundle "Geconomicus-${{ needs.prepare.outputs.app_version }}-aarch64.flatpak"
+          sudo apt-get update -y && sudo apt-get install -y xvfb dbus-x11 || true
+          set +e
+          xvfb-run -a dbus-run-session -- timeout 20 flatpak run --user org.jegeco.Geconomicus > flatpak-smoke-test.log 2>&1
+          EXIT_CODE=$?
+          echo "Code de sortie : $EXIT_CODE"
+          echo "--- Sortie complète (flatpak-smoke-test.log) ---"
+          cat flatpak-smoke-test.log || true
+          set -e
+          if [ "$EXIT_CODE" -ne 124 ]; then
+            echo "ÉCHEC : le Flatpak ARM64 ne tourne plus au bout du délai de test (code $EXIT_CODE, attendu 124) - voir le log ci-dessus."
+            exit 1
+          fi
+          if ! grep -q "Geconomicus Helper Server demarre sur" flatpak-smoke-test.log; then
+            echo "ÉCHEC : le serveur web ARM64 ne semble jamais avoir démarré (chaîne de log attendue absente) - voir le log ci-dessus."
+            exit 1
+          fi
+          echo "OK : le serveur a démarré normalement et tournait encore au bout du délai de test."
+
+      - name: Téléverse le journal du test de fumée Flatpak ARM64 comme artefact (diagnostic en cas d'échec futur)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flatpak-arm64-smoke-test-log
+          path: flatpak-smoke-test.log
+          if-no-files-found: warn
 
       - name: Téléverse le paquet Flatpak comme artefact temporaire
         uses: actions/upload-artifact@v4
