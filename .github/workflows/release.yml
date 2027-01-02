@@ -481,6 +481,42 @@ jobs:
           arch: x86_64
           cache: false
 
+      # Diagnostic temporaire (remonté par l'utilisateur, 02/01/2027, test réel
+      # sur Zorin OS) : "le Flatpak s'installe et se désinstalle bien [...] mais
+      # impossible de le lancer - il semble ne pas s'exécuter, ou bien il
+      # s'exécute et se ferme instantanément." Aucun accès réseau à Flathub
+      # dans le bac à sable de développement (voir docs/03, entrée du
+      # 02/01/2027) pour reproduire localement - ce conteneur CI, lui, a déjà
+      # un accès réseau Flathub fonctionnel (utilisé par flatpak-builder
+      # ci-dessus) : installe et lance RÉELLEMENT le paquet tout juste
+      # construit, pour capturer sa sortie standard/erreur réelle plutôt que
+      # deviner. `continue-on-error: true` - ce diagnostic ne doit jamais faire
+      # échouer la publication d'une release, seulement informer. À retirer une
+      # fois le bug identifié et corrigé.
+      - name: "Diagnostic (temporaire) - installe et lance le Flatpak pour capturer une éventuelle erreur de démarrage"
+        continue-on-error: true
+        run: |
+          set -x
+          flatpak install --user -y --bundle Geconomicus-${{ needs.prepare.outputs.app_version }}-x86_64.flatpak
+          (command -v Xvfb >/dev/null 2>&1) || (command -v dnf >/dev/null 2>&1 && dnf install -y xorg-x11-server-Xvfb dbus-x11) || (command -v apt-get >/dev/null 2>&1 && apt-get update -y && apt-get install -y xvfb dbus-x11) || true
+          set +e
+          if command -v xvfb-run >/dev/null 2>&1; then
+            xvfb-run -a dbus-run-session -- timeout 15 flatpak run --user org.jegeco.Geconomicus > flatpak-run.log 2>&1
+          else
+            dbus-run-session -- timeout 15 flatpak run --user org.jegeco.Geconomicus > flatpak-run.log 2>&1
+          fi
+          echo "Code de sortie : $?"
+          echo "--- Sortie complète (flatpak-run.log) ---"
+          cat flatpak-run.log || true
+
+      - name: Téléverse le journal de diagnostic Flatpak comme artefact temporaire
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostic-flatpak-run-log
+          path: flatpak-run.log
+          if-no-files-found: warn
+
       - name: Téléverse le paquet Flatpak comme artefact temporaire
         uses: actions/upload-artifact@v4
         with:
