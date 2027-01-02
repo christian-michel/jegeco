@@ -508,8 +508,8 @@ jobs:
           echo "Code de sortie : $?"
           echo "--- Sortie complète (flatpak-run.log) ---"
           cat flatpak-run.log || true
-          echo "--- Diagnostic complémentaire (02/01/2027) : libjli.so introuvable au runtime malgré cp -rL ---"
-          flatpak run --user --command=sh org.jegeco.Geconomicus -c "echo '== ls /app/jdk =='; ls -la /app/jdk 2>&1; echo '== ls /app/jdk/lib (30 premiers) =='; ls -la /app/jdk/lib 2>&1 | head -30; echo '== file java + libjli.so =='; file /app/jdk/bin/java /app/jdk/lib/libjli.so 2>&1; echo '== ldd java =='; ldd /app/jdk/bin/java 2>&1; echo '== readelf RPATH/RUNPATH =='; readelf -d /app/jdk/bin/java 2>&1 | grep -i 'rpath\|runpath'" 2>&1 || true
+          echo "--- Diagnostic complémentaire 2 (02/01/2027) : structure réelle de /app/jdk/jvm (bin/java de haut niveau orphelin de son lib ?) ---"
+          flatpak run --user --command=sh org.jegeco.Geconomicus -c "echo '== find /app/jdk/jvm (3 niveaux) =='; find /app/jdk/jvm -maxdepth 3 2>&1; echo '== ldd sur le java niché sous jvm (si trouvé) =='; REALJAVA=\$(find /app/jdk/jvm -maxdepth 3 -type f -name java -path '*/bin/*' | head -1); echo \"trouvé : \$REALJAVA\"; [ -n \"\$REALJAVA\" ] && ldd \"\$REALJAVA\" 2>&1" 2>&1 || true
 
       - name: Téléverse le journal de diagnostic Flatpak comme artefact temporaire
         if: always()
