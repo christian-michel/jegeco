@@ -23,7 +23,28 @@ modules:
       # Le JDK de l'extension SDK n'est disponible qu'au moment du build -
       # on le copie dans /app pour que le paquet final soit autonome et ne
       # dépende d'aucune extension runtime au lancement.
-      - cp -r /usr/lib/sdk/openjdk21 /app/jdk
+      # BUG TROUVÉ ET CORRIGÉ (02/01/2027, remonté par l'utilisateur sur un
+      # vrai poste Zorin OS : "le Flatpak s'installe bien [...] mais
+      # impossible de le lancer - il semble s'exécuter et se fermer
+      # instantanément") : `cp -r` (sans `-L`) copie les LIENS SYMBOLIQUES
+      # tels quels plutôt que le contenu réel qu'ils ciblent - or
+      # `/usr/lib/sdk/openjdk21` (monté UNIQUEMENT pendant le build, jamais
+      # au lancement réel de l'app exportée) contient de tels liens (ex.
+      # `bin/java` pointant vers un binaire réel ailleurs dans l'arborescence
+      # de l'extension SDK). Une fois copiés tels quels dans /app/jdk, ces
+      # liens restent valides PENDANT le build (l'extension est encore
+      # montée) mais deviennent orphelins (cible introuvable) dès que
+      # l'application est lancée pour de vrai, puisque l'extension SDK n'est
+      # alors plus montée nulle part - confirmé en CI (02/01/2027, paquet
+      # réellement installé et lancé dans un diagnostic temporaire, voir
+      # release.yml) : `/app/bin/geconomicus.sh: line 9: /app/jdk/bin/java:
+      # No such file or directory`, sortie 127 - exactement le symptôme
+      # "s'exécute et se ferme instantanément" remonté par l'utilisateur.
+      # Corrigé avec `-L` (déréférence les liens symboliques : copie le
+      # contenu réel qu'ils ciblent, jamais le lien lui-même) - le paquet
+      # final devient alors véritablement autonome, comme l'intention
+      # d'origine du commentaire ci-dessus le voulait déjà.
+      - cp -rL /usr/lib/sdk/openjdk21 /app/jdk
       - install -Dm644 geco-server.jar /app/bin/geco-server.jar
       - install -Dm755 geconomicus.sh /app/bin/geconomicus.sh
       - install -Dm644 org.jegeco.Geconomicus.desktop /app/share/applications/org.jegeco.Geconomicus.desktop

@@ -960,3 +960,26 @@ ajoutes, pas seulement via ce script.
     joueur (conservation stricte confirmée). Suite complète relancée
     indépendamment par les deux agents : 108 tests, 0 échec, script i18n
     sans clé manquante.
+- **Corrigé le 02/01/2027** (remonté par l'utilisateur, test réel sur Zorin
+  OS) : le paquet Flatpak s'installait et se désinstallait normalement mais
+  ne se lançait jamais ("s'exécute et se ferme instantanément"). Trois
+  causes successives, toutes masquées par le fait que `flatpak-builder`
+  réussissait sa construction à chaque fois (**leçon centrale : un build
+  Flatpak vert ne prouve jamais qu'il se lance**) : liens symboliques
+  cassés copiés tels quels, puis un exécutable orphelin de sa bibliothèque
+  une fois les liens déréférencés, la cause finale étant la structure
+  imbriquée réelle (`jvm/<version>/{bin,lib,...}`) de l'extension SDK
+  `org.freedesktop.Sdk.Extension.openjdk21` - jamais visible en relisant le
+  manifeste, seulement en installant et lançant RÉELLEMENT le paquet
+  construit (impossible dans le bac à sable de développement habituel,
+  sans accès réseau Flathub - fait dans un conteneur CI dédié). Corrigé
+  dans `flatpak/geconomicus.sh` (localise dynamiquement le vrai binaire via
+  un glob `jvm/*/bin/java`). **Garde-fou permanent ajouté** suite à cet
+  incident : un test de fumée BLOQUANT (pas de `continue-on-error`) dans
+  les jobs `flatpak`/`flatpak-arm64` de `release.yml` installe et lance
+  réellement chaque paquet construit, à chaque run, et fait échouer la
+  release si le serveur ne démarre pas - voir
+  `docs/15-checklist-flatpak.md` pour la checklist complète (points à
+  vérifier en amont d'une modification touchant le Flatpak, à la livraison,
+  et pendant la revue de PR) et `docs/03-architecture-technique.md`,
+  entrée du 02/01/2027, pour le détail complet du diagnostic en 3 étapes.

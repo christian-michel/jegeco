@@ -4975,3 +4975,97 @@ section Joueurs pour une nouvelle partie smartphone.
   classique, 0 erreur JS/console dans les trois cas. Suite complète
   (113 tests geco-engine+geco-server) et script de vérification i18n
   toujours verts après ce chantier.
+
+## 02/01/2027 - Flatpak qui ne se lance jamais : diagnostic en 3 étapes (jamais reproduit sans CI réelle) + garde-fou permanent
+
+Remonté par l'utilisateur après test réel sur Zorin OS (confirmant au
+passage que le correctif AppImage/README du 01/01/2027 avait bien
+fonctionné - "AppImage fonctionne bien") : "le flatpak s'installe et se
+désinstaller bien. Je le vois dans les logiciels sur zorin os. Mais
+impossible de le lancer. Il semble ne pas s'exécuter, ou bien il s'exécute
+et se ferme instantanément."
+
+**Leçon centrale de cet épisode** : `flatpak-builder` réussissait sa
+construction à CHAQUE tentative ci-dessous - un build vert ne prouve donc
+jamais qu'un Flatpak se lance. Impossible de reproduire dans le bac à
+sable de développement habituel de cette session (`flatpak install` échoue
+avec un 403 réseau sur `flathub.org`, hôte non autorisé dans cet
+environnement) - diagnostiqué uniquement via un job CI temporaire ajouté à
+`release.yml` (`continue-on-error: true`, retiré une fois la cause
+trouvée) qui installe et lance RÉELLEMENT le paquet tout juste construit
+dans un conteneur avec accès réseau Flathub fonctionnel (celui déjà
+utilisé par `flatpak-builder`), sous Xvfb + bus D-Bus de session.
+
+Trois itérations, chacune confirmée par un VRAI log CI avant de passer à
+la suivante (jamais une correction à l'aveugle) :
+
+1. **`cp -r /usr/lib/sdk/openjdk21 /app/jdk`** (manifeste d'origine) :
+   `/app/bin/geconomicus.sh: line 9: /app/jdk/bin/java: No such file or
+   directory`, code de sortie 127 - exactement le symptôme "s'exécute et
+   se ferme instantanément" remonté par l'utilisateur. Cause : `cp -r`
+   (sans `-L`) copie les LIENS SYMBOLIQUES tels quels plutôt que le
+   contenu réel qu'ils ciblent - `/usr/lib/sdk/openjdk21/bin/java` s'est
+   avéré être un tel lien, valide uniquement pendant le build (extension
+   SDK montée), orphelin une fois l'app exportée et réellement lancée
+   (extension jamais montée au runtime).
+2. **`cp -rL ...`** (déréférencement ajouté) : nouvelle erreur, différente
+   de la précédente - `/app/jdk/bin/java: error while loading shared
+   libraries: libjli.so: cannot open shared object file`. Diagnostic
+   complémentaire (`ls -la /app/jdk`) : structure INATTENDUE
+   (`ant bin enable.sh gradle install.sh installjdk.sh jvm manifest.json
+   maven share`) - PAS un JDK plat bin/+lib/+conf/ comme supposé,
+   `/app/jdk/lib` n'existe même pas à ce niveau.
+3. **Cause racine réelle, confirmée par un second diagnostic
+   complémentaire** (`find /app/jdk/jvm -maxdepth 3` + `ldd` sur le
+   binaire trouvé) : le vrai JDK complet (bin/, lib/, conf/, jmods/...) de
+   cette extension SDK est niché sous `/app/jdk/jvm/openjdk-21/`, le
+   `bin/java` de tout premier niveau n'étant qu'un lien de commodité.
+   `cp -rL` déréférence CE lien en un exécutable autonome, mais qui se
+   retrouve alors à un niveau de répertoire différent de son vrai `lib/`
+   voisin (resté dans `jvm/openjdk-21/lib/`, jamais copié au même niveau
+   relatif) - `ldd /app/jdk/jvm/openjdk-21/bin/java` confirme que CE
+   binaire-là, dans son contexte d'origine intact, résout correctement
+   toutes ses bibliothèques (`libjli.so => .../bin/../lib/libjli.so`,
+   recherche relative à son propre emplacement). Corrigé dans
+   `flatpak/geconomicus.sh` : localise dynamiquement ce binaire via un
+   glob (`ls /app/jdk/jvm/*/bin/java | head -1`, robuste à un futur
+   changement de nom de sous-dossier/version), plutôt que d'invoquer le
+   `bin/java` de haut niveau désormais orphelin. Le manifeste garde
+   `cp -rL` tel quel (la copie complète de l'arborescence `jvm/` reste
+   nécessaire et correcte) - seul le SCRIPT DE LANCEMENT devait changer de
+   cible.
+
+Confirmé par un ultime run CI montrant, dans le journal du paquet
+réellement installé et lancé : démarrage normal du serveur ("Plugins
+charges : 3", "Geconomicus Helper Server demarre sur..."), code de sortie
+124 (coupé par le timeout de 20s du test, preuve qu'il tournait encore
+normalement, jamais un plantage).
+
+**Réponse à la question de l'utilisateur ("ce problème pourrait-il exister
+sur les autres formats ?")** : non, par construction - ce bug est propre
+au mécanisme Flatpak de copie manuelle depuis une extension SDK
+(`org.freedesktop.Sdk.Extension.openjdk21`), dont la structure imbriquée
+est spécifique à Flatpak. Les quatre autres formats (`.exe`/`.dmg`/`.deb`/
+`.rpm`) sont produits DIRECTEMENT par un seul appel à `jpackage --type X`
+(aucune étape de copie manuelle de JDK) ; l'AppImage et le paquet Arch
+copient (`cp -r`, sans `-L`) le résultat déjà auto-cohérent d'un
+`jpackage --type app-image` (jlink, pas d'extension SDK externe
+impliquée) - mécanisme entièrement différent, jamais concerné par ce bug.
+Confirmé par l'utilisateur lui-même : `.deb` et `.AppImage`, qui utilisent
+déjà ce second mécanisme, fonctionnent parfaitement en usage réel.
+
+**Garde-fou permanent ajouté suite à cet incident** (jamais seulement un
+correctif ponctuel - décision explicite de l'utilisateur, "il faudrait
+s'assurer d'apprendre de cette erreur en mettant en place un process...
+de sorte qu'à l'avenir, les flatpaks soient toujours fonctionnels à la
+livraison") : le diagnostic temporaire (`continue-on-error: true`) est
+remplacé par un **test de fumée BLOQUANT**, permanent, dans les jobs
+`flatpak` (x86_64) ET `flatpak-arm64`, qui tourne désormais à CHAQUE
+construction (tag réel ou `workflow_dispatch` de test) : installe
+réellement le paquet construit, vérifie qu'il tourne encore après 20s
+(code 124) ET que son journal contient la preuve d'un démarrage réussi du
+serveur web - fait échouer le job sinon, comme le ferait un test unitaire
+rouge. Voir `docs/15-checklist-flatpak.md` (nouveau document) pour la
+checklist complète (points à vérifier en amont d'une modification touchant
+le Flatpak, à la livraison, et pendant la revue de PR), et `CLAUDE.md`
+("Pièges déjà rencontrés") pour le résumé.
