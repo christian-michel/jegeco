@@ -508,6 +508,8 @@ jobs:
           echo "Code de sortie : $?"
           echo "--- Sortie complète (flatpak-run.log) ---"
           cat flatpak-run.log || true
+          echo "--- Diagnostic complémentaire (02/01/2027) : libjli.so introuvable au runtime malgré cp -rL ---"
+          flatpak run --user --command=sh org.jegeco.Geconomicus -c "echo '== ls /app/jdk =='; ls -la /app/jdk 2>&1; echo '== ls /app/jdk/lib (30 premiers) =='; ls -la /app/jdk/lib 2>&1 | head -30; echo '== file java + libjli.so =='; file /app/jdk/bin/java /app/jdk/lib/libjli.so 2>&1; echo '== ldd java =='; ldd /app/jdk/bin/java 2>&1; echo '== readelf RPATH/RUNPATH =='; readelf -d /app/jdk/bin/java 2>&1 | grep -i 'rpath\|runpath'" 2>&1 || true
 
       - name: Téléverse le journal de diagnostic Flatpak comme artefact temporaire
         if: always()
