@@ -11,24 +11,73 @@ d'en comparer concrètement les effets.
 📖 **Règles officielles du jeu** : https://geconomicus.glibre.org/rules.html
 📖 **Théorie Relative de la Monnaie (TRM)** : https://trm.creationmonetaire.info/
 
-## Aperçu
+## Aperçu — prise en main en 7 étapes
 
-**Côté animateur** — un tableau de bord par système d'échange (ici en mode
-smartphone : masse monétaire en monnaie libre, biens en circulation en troc,
-crédits/intérêts en dette) :
+Ce qui suit montre le parcours d'un animateur qui lance l'application **pour
+la toute première fois**, de l'écran de connexion jusqu'au rapport de fin de
+partie, en passant par ce que voient les joueurs sur leur propre smartphone.
 
-| Monnaie dette | Monnaie libre (June) | Troc |
-|---|---|---|
-| ![Tableau de bord dette](docs/images/web/tableau-de-bord-dette.png) | ![Tableau de bord libre](docs/images/web/tableau-de-bord-libre.png) | ![Tableau de bord troc](docs/images/web/tableau-de-bord-troc.png) |
+### 1. Première connexion : créez votre compte animateur
 
-![Écran de création d'une partie](docs/images/web/nouvelle-partie.png)
+Au tout premier lancement, aucun compte n'existe encore sur le serveur —
+l'application vous invite à créer le compte administrateur (identifiant, nom
+affiché, mot de passe). Ce compte hérite automatiquement de toutes les
+parties déjà présentes sur ce serveur, s'il y en a.
 
-**Côté joueur, sur son propre smartphone** — solde et classement en temps
-réel, inventaire de cartes avec leurs illustrations :
+![Création du compte animateur](docs/images/parcours-animateur/01-creation-profil-animateur.png)
 
-| Accueil (dette) | Accueil (libre) | Mes cartes (dette) | Mes cartes (troc) |
-|---|---|---|---|
-| ![Accueil joueur, dette](docs/images/smartphone/dette-accueil.png) | ![Accueil joueur, libre](docs/images/smartphone/libre-accueil.png) | ![Cartes du joueur, dette](docs/images/smartphone/dette-cartes.png) | ![Cartes du joueur, troc](docs/images/smartphone/troc-cartes.png) |
+### 2. L'assistant de démarrage vous guide pas à pas
+
+Une fois connecté, le bouton **« Assistant de démarrage »** (en haut de
+l'écran « Nouvelle partie ») ouvre un petit questionnaire qui choisit pour
+vous des réglages cohérents (type de monnaie, nombre de joueurs, durée de la
+partie...) sans avoir à comprendre tous les paramètres avancés dès le
+premier essai.
+
+![Bouton de l'assistant de démarrage](docs/images/parcours-animateur/02-assistant-accueil.png)
+
+### 3. Les joueurs rejoignent la partie par QR code
+
+Une fois la partie créée, le panneau **« Inviter »** affiche un QR code et un
+lien. Chaque joueur le scanne avec son propre téléphone pour rejoindre la
+partie — aucune application à installer, tout se passe dans le navigateur.
+
+![QR code d'invitation à une partie](docs/images/parcours-animateur/03-qr-connexion.png)
+
+### 4. Inscription du joueur : prénom et avatar
+
+Sur son téléphone, chaque joueur choisit son prénom puis un avatar parmi une
+vraie galerie d'illustrations (filtrable par genre, âge, teint) — aucune
+photo personnelle requise, et chacun garde son avatar pour toute la partie.
+
+![Écran d'inscription d'un joueur avec choix d'avatar](docs/images/parcours-animateur/04-inscription-joueur-avatar.png)
+
+### 5. Les échanges entre joueurs se font en scannant un QR code
+
+Pour vendre/échanger une carte, un joueur la retourne sur son téléphone : un
+QR code apparaît au dos. L'autre joueur n'a qu'à ouvrir son propre scanner
+(icône caméra de la barre de navigation) et viser ce code pour que l'échange
+se conclue automatiquement, sans jamais passer par l'animateur.
+
+![Écran de scan d'un QR code d'échange entre joueurs](docs/images/parcours-animateur/05-scan-carte-echange.png)
+
+### 6. Un rapport de statistiques complet à la fin de la partie
+
+Dès la partie terminée, l'animateur accède à un rapport détaillé : richesse
+finale par joueur, évolution de la masse monétaire, indicateurs de
+répartition (indice de Gini, seuil de pauvreté...), historique des échanges —
+exportable en JSON pour une analyse plus poussée.
+
+![Rapport de statistiques de fin de partie](docs/images/parcours-animateur/06-statistiques-fin-partie.png)
+
+### 7. Le « module Galilée » : comparer la richesse des joueurs dans le temps
+
+En monnaie libre, ce graphique montre comment la richesse de chaque joueur
+évolue par rapport à la moyenne du groupe, tour après tour — le nom donné par
+les créateurs du jeu à cette observation de la (non-)concentration des
+richesses selon le système monétaire choisi.
+
+![Courbes du module Galilée (richesse relative des joueurs dans le temps)](docs/images/parcours-animateur/07-module-galilee.png)
 
 ## Téléchargements
 
